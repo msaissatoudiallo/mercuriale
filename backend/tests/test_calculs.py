@@ -233,6 +233,18 @@ class Alertes(unittest.TestCase):
         alertes = calculer_alertes(self.document, self.lignes_facture, [self.devis_bocage])
         self.assertEqual(alertes[0]["type_alerte"], "hausse")
 
+    def test_devis_promo_ignore(self):
+        # Une promo temporaire ne se compare pas à un prix habituel
+        self.devis_bocage["type_prix"] = "promo"
+        alertes = calculer_alertes(self.document, self.lignes_facture, [self.devis_bocage])
+        self.assertEqual(alertes[0]["type_alerte"], "hausse")
+
+    def test_devis_au_cours_compare(self):
+        # Un prix « au cours » (comme le beurre) reste comparé
+        self.devis_bocage["type_prix"] = "au_cours"
+        alertes = calculer_alertes(self.document, self.lignes_facture, [self.devis_bocage])
+        self.assertEqual(alertes[0]["type_alerte"], "hausse_et_moins_cher_ailleurs")
+
     def test_premier_achat_sans_historique(self):
         # Pas d'ancien prix : pas de hausse possible, seulement « moins cher ailleurs »
         alertes = calculer_alertes(self.document, self.lignes_facture[1:], [self.devis_bocage])
