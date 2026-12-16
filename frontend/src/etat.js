@@ -1,0 +1,118 @@
+/*
+  État partagé de l'application : les données affichées et ce que le
+  boulanger est en train de faire (ticket #21).
+
+  Reprend l'objet « etat » de la démo des CMO (mini-app/index.html, lignes
+  2515 à 2545), en version réactive : quand une valeur change, Vue redessine
+  tout seul les écrans qui l'utilisent. Avant, la démo appelait afficher()
+  après chaque changement.
+
+  Choix : un simple objet reactive() de Vue plutôt qu'une bibliothèque comme
+  Pinia. L'application a un seul état, petit, et ce choix évite une dépendance
+  de plus à installer et à expliquer.
+*/
+
+import { reactive } from 'vue'
+import { DONNEES_DEMO } from './demo/donnees.js'
+
+// Nom de la boulangerie affiché dans la barre latérale. Fixe tant qu'il n'y a
+// pas de comptes : il viendra du compte connecté plus tard.
+export const BOULANGERIE = 'Fournil Varenne'
+
+// Mode démo : actif tant qu'aucune adresse d'API n'est configurée
+// (VITE_API_URL dans le .env), ou si l'adresse contient ?demo=1 comme dans la
+// démo des CMO. Choix : sans API, l'application ne peut rien afficher d'autre,
+// donc le mode démo est le comportement par défaut pendant la construction.
+export const MODE_DEMO =
+  !import.meta.env.VITE_API_URL || new URLSearchParams(window.location.search).get('demo') === '1'
+
+/**
+ * Copie profonde d'un objet de données (même technique que la démo).
+ * Choix : on ne modifie jamais DONNEES_DEMO directement, pour pouvoir
+ * « réinitialiser » la démo en repartant de l'original.
+ */
+export function cloner(o) {
+  return JSON.parse(JSON.stringify(o))
+}
+
+/**
+ * Remet l'écran Scanner dans son état de départ (aucun fichier choisi).
+ * Utilisé au démarrage et quand on réinitialise la démo.
+ */
+function scanDeDepart() {
+  return { type: 'Facture', origine: null, fichier: null, apercu: null, statut: 'choix', erreur: null, lot: null, lotEnCours: false, lotFini: false }
+}
+
+// L'état lui-même : mêmes champs que la démo, pour reprendre ses écrans tels quels
+export const etat = reactive({
+  donnees: null, // réponse du serveur (ou données de démo) : alertes, prix, documents...
+  erreur: null, // message si le serveur ne répond pas
+  chargement: false, // vrai pendant un chargement
+  majA: null, // heure de la dernière mise à jour
+  acces: false, // vrai s'il faut afficher l'écran d'accès
+  filtre: 'tout', // filtre de l'écran Mes prix
+  recherchePrix: '', // recherche de l'écran Mes prix
+  toutVoir: false, // Mes prix : afficher tous les produits
+  toutMarche: false, // Mes prix : afficher tout le marché
+  voirFamilles: false, // Mes prix : afficher les familles du marché
+  validations: {}, // Valider : réponses en cours, par document
+  corrections: {}, // Valider : corrections du boulanger, par document puis par ligne
+  dates: {}, // Valider : date du document corrigée, par document
+  apercus: {}, // Valider : aperçus des documents (photo ou PDF)
+  resultats: {}, // Décision : décision qu'on vient de prendre, par alerte
+  copie: false, // Décision : vrai juste après avoir copié le message
+  detailsOuverts: {}, // dépliants ouverts, pour les garder ouverts après un nouveau rendu
+  sheet: null, // feuille du bas ouverte (correction d'une ligne, changer de fournisseur)
+  pied: null, // plateau d'action en bas de l'écran (Décision, Valider) : { court: vrai/faux }, ou null
+  mobile: window.innerWidth < 900, // vrai sur téléphone (moins de 900 px), mis à jour par la coque
+  annonce: '', // phrase lue par les lecteurs d'écran (zone « live »)
+  fichiersDeposes: null, // fichiers glissés sur la barre latérale, à reprendre par le Scanner
+  scan: scanDeDepart(), // écran Scanner
+})
+
+/**
+ * Fait lire une phrase par les lecteurs d'écran (zone aria-live de la coque).
+ * Même technique que la démo : on vide d'abord la zone, puis on écrit la
+ * phrase un peu après, pour qu'une phrase identique soit relue.
+ */
+export function annoncer(message) {
+  etat.annonce = ''
+  setTimeout(() => {
+    etat.annonce = message
+  }, 30)
+}
+
+/**
+ * Charge les données à afficher.
+ * Pour l'instant, seulement le mode démo : les données fictives des CMO.
+ * L'appel à notre API FastAPI arrivera avec les tickets du backend (#19, #31).
+ */
+export function charger() {
+  if (MODE_DEMO) {
+    etat.donnees = cloner(DONNEES_DEMO)
+    etat.erreur = null
+    etat.acces = false
+    etat.majA = new Date()
+  }
+}
+
+/**
+ * Bouton « Réinitialiser » du bandeau de démo : on repart des données
+ * d'origine et on efface tout ce que l'utilisateur a fait (décisions,
+ * corrections, envois).
+ */
+export function demoReinitialiser() {
+  etat.donnees = cloner(DONNEES_DEMO)
+  etat.validations = {}
+  etat.corrections = {}
+  etat.dates = {}
+  etat.resultats = {}
+  // Les aperçus sont des adresses temporaires créées par le navigateur : on les libère
+  Object.values(etat.apercus).forEach((a) => {
+    if (a && a.url) URL.revokeObjectURL(a.url)
+  })
+  etat.apercus = {}
+  etat.scan = scanDeDepart()
+  etat.majA = new Date()
+  annoncer('Mode démo réinitialisé.')
+}
