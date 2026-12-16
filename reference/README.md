@@ -1,6 +1,6 @@
 # Référence
 
-Démo d'origine des CMO et documents de test fictifs, ajoutés avec l'accord de l'équipe CMO (Kevin, 16/12/2026).
+Démo d'origine des CMO et documents de test fictifs, ajoutés avec l'accord de l'équipe CMO (Call du 16/12/2026).
 
 Source : https://github.com/kevin91420/mercuriale
 
