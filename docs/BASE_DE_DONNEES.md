@@ -184,7 +184,7 @@ Toutes les colonnes des CMO (`ancien_prix`, `nouveau_prix`, `variation_pct`, `qu
 | Colonne | Type | Rôle |
 |---|---|---|
 | `boulangerie_id`, `document_id`, `fournisseur_id` | liens | nouveau |
-| `type_alerte` | `hausse` ou `moins_cher_ailleurs` | nouveau |
+| `type_alerte` | `hausse`, `moins_cher_ailleurs` ou `hausse_et_moins_cher_ailleurs` (les deux à la fois : une seule alerte, comme chez les CMO) | nouveau |
 
 `redaction_ia_conservee` dit si le texte de l'IA a été gardé, ou remplacé par le modèle écrit en code parce qu'un chiffre ne correspondait pas (#31).
 
