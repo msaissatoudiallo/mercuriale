@@ -390,6 +390,8 @@ def calculer_alertes(document, lignes_facture, lignes_devis):
       fournisseur ET (coûte au moins 5 €/mois OU la hausse atteint 8 %) ;
     - moins cher ailleurs : un devis d'un autre fournisseur (±30 jours, encore valable)
       est plus de 3 % moins cher, avec la même condition 5 €/mois ou 8 %.
+      Les prix promo sont exclus : une promo temporaire ne se compare pas à un prix
+      habituel (règle du schéma docs/BASE_DE_DONNEES.md et du format data, #29).
     """
     date_doc = lire_date(document["date_document"])
     debut_fenetre = date_doc - timedelta(days=FENETRE_JOURS)
@@ -398,14 +400,15 @@ def calculer_alertes(document, lignes_facture, lignes_devis):
     # a. Historique : lignes du même fournisseur, avant la date de cette facture (requête 7a)
     historique = [l for l in lignes_facture if _prix_valide(l) and meme_fournisseur(l, document)
                   and lire_date(l.get("date_document")) and lire_date(l["date_document"]) < date_doc]
-    # b. Devis des autres fournisseurs, à ±30 jours, et pas expirés (requête 7b)
+    # b. Devis des autres fournisseurs, à ±30 jours, pas expirés et pas en promo (requête 7b)
     concurrents = []
     for d in lignes_devis:
         jour = lire_date(d.get("date_document"))
         fin_validite = lire_date(d.get("date_fin_validite"))
         if (_prix_valide(d) and not meme_fournisseur(d, document) and jour
                 and debut_fenetre <= jour <= fin_fenetre
-                and (fin_validite is None or fin_validite >= date_doc)):
+                and (fin_validite is None or fin_validite >= date_doc)
+                and d.get("type_prix") != "promo"):
             concurrents.append(d)
     # c. Quantités achetées sur les 30 jours avant la facture, tous fournisseurs (requête 7c)
     achats_30j = [l for l in lignes_facture if l.get("produit") and lire_date(l.get("date_document"))
