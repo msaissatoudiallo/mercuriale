@@ -48,7 +48,7 @@ qu'il vienne d'une facture ou d'un catalogue.
 |---|---|---|---|
 | `observation_id` | texte (uuid) | | |
 | `supplier_id` | FK → fournisseurs | `back-europ` | |
-| `product_id` | FK → produits | `beurre-tourage` | |
+| `product_id` | FK → produits | `beurre-tourage-aop` | |
 | `libelle_brut` | texte | `Beurre tourage 82% carton 20kg` | tel que lu, avant normalisation — garde la traçabilité et sert à affiner le matching produit |
 | `date_observation` | date | `2026-11-03` | date de la facture, ou date du tarif catalogue |
 | `source_type` | enum | `facture_boulanger` / `catalogue_fournisseur` / `tarif_officiel` | |
