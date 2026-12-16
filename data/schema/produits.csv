@@ -2,5 +2,10 @@ product_id,product_name,qualite,category,unite_reference
 beurre-tourage-aop,Beurre de tourage,AOP,beurre,kg
 beurre-tourage-standard,Beurre de tourage,standard,beurre,kg
 farine-t55-standard,Farine T55,standard,farine,kg
+farine-t45-standard,Farine T45,standard,farine,kg
+farine-t65-standard,Farine T65,standard,farine,kg
+farine-seigle-t130-standard,Farine de seigle T130,standard,farine,kg
 oeufs-cat-a-standard,Œufs catégorie A,standard,oeufs,unite
+oeuf-liquide-standard,Œuf entier liquide,standard,oeufs,kg
 creme-liquide-35-standard,Crème liquide 35%,standard,creme,L
+sucre-blanc-standard,Sucre blanc,standard,sucre,kg

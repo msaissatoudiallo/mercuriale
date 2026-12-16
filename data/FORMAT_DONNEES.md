@@ -33,11 +33,16 @@ comparer les deux fausserait le signal de hausse. "Beurre de tourage AOP - carto
 | `product_id` | texte (slug) | `beurre-tourage-aop` | inclut la qualité dans le slug |
 | `product_name` | texte | `Beurre de tourage` | |
 | `qualite` | texte | `AOP` | `standard` si rien de précisé par le fournisseur |
-| `category` | enum | `beurre` / `farine` / `oeufs` / `creme` / `autre` | périmètre matières premières, produits finis exclus (décision A5) |
+| `category` | enum | `beurre` / `farine` / `oeufs` / `creme` / `sucre` / `autre` | périmètre matières premières, produits finis exclus (décision A5) |
 | `unite_reference` | enum | `kg` / `L` / `unite` | unité utilisée pour comparer les prix |
 
 Un même `product_name` + `category` peut donc avoir plusieurs lignes (une par
 qualité) : `beurre-tourage-aop` et `beurre-tourage-standard`.
+
+**Produits ajoutés (#29)**, remontés par Jane depuis les factures de test CMO et
+le RNM : `farine-t45-standard`, `farine-t65-standard`, `farine-seigle-t130-standard`,
+`oeuf-liquide-standard` (catégorie `oeufs`, unité `kg` et non `unite`, car l'œuf
+liquide se vend au poids), `sucre-blanc-standard` (nouvelle catégorie `sucre`).
 
 ## 3. `releves_prix` (table centrale)
 
@@ -51,7 +56,8 @@ qu'il vienne d'une facture ou d'un catalogue.
 | `product_id` | FK → produits | `beurre-tourage-aop` | |
 | `libelle_brut` | texte | `Beurre tourage 82% carton 20kg` | tel que lu, avant normalisation — garde la traçabilité et sert à affiner le matching produit |
 | `date_observation` | date | `2026-11-03` | date de la facture, ou date du tarif catalogue |
-| `source_type` | enum | `facture_boulanger` / `catalogue_fournisseur` / `tarif_officiel` | |
+| `source_type` | enum | `facture_boulanger` / `catalogue_fournisseur` / `tarif_officiel` / `simule` | `simule` (#29) : fournisseur sans prix public (ex. Back Europ, Gabopla), estimé à partir de la tendance marché. Jamais présenté comme un prix réel |
+| `type_prix` | enum | `habituel` / `promo` / `au_cours` | `habituel` (#29) : prix normal. `promo` : prix remisé temporaire (ex. offres Transgourmet/Promocash) — ne pas calibrer un niveau fournisseur dessus sans le signaler. `au_cours` : produit coté comme une matière première (ex. beurre), prix qui suit le marché plutôt qu'un tarif fixe |
 | `source_reference` | texte | `M1_Mercuriale_Cash-Pro-Nord.pdf` ou `facture_2026-11-03_leduc.jpg` | nom du document source |
 | `conditionnement_libelle` | texte | `carton 20kg` | |
 | `quantite_conditionnement` | nombre | `20` | |
@@ -61,6 +67,7 @@ qu'il vienne d'une facture ou d'un catalogue.
 | `taux_tva` | nombre | `0.055` | taux appliqué (5,5 % alimentaire en général), utilisé pour convertir en HT si la source est en TTC |
 | `prix_unitaire_ht` | nombre (calculé) | `8.90` | **base de comparaison unique, toujours en HT** : `prix_conditionnement / quantite_conditionnement`, converti en HT via `taux_tva` si besoin, dans `unite_reference` du produit |
 | `devise` | texte | `EUR` | |
+| `date_fin_validite` | date (optionnel) | `2026-12-31` | rempli seulement si `type_prix = promo` — ne pas comparer un prix promo encore valide à un prix habituel sans le signaler |
 
 **Décision : tout est ramené à la même échelle HT** (`prix_unitaire_ht`) avant toute
 comparaison entre fournisseurs. `ht_ou_ttc_source` et `taux_tva` ne servent qu'à
@@ -100,6 +107,26 @@ soit prêt dès que les réponses de l'interview arrivent.
 | `date_evaluation` | date | | |
 | `source` | texte | `interview boulanger 17/12` | |
 
+## 5. `indices_marche` (#29)
+
+RNM, INSEE et FranceAgriMer ne sont pas des fournisseurs : ils donnent une
+**tendance de marché**, pas un prix facturé à une boulangerie précise. Table
+séparée pour ne pas les mélanger avec `fournisseurs`/`releves_prix`, mais
+servent de référence commune et de base pour simuler les prix des fournisseurs
+sans source publique (`source_type = simule`).
+
+| Champ | Type | Exemple | Note |
+|---|---|---|---|
+| `date` | date | `2026-12-15` | date de la cotation ou de l'indice |
+| `product_id` | FK → produits | `beurre-tourage-standard` | |
+| `source` | texte | `RNM` | `RNM` / `INSEE` / `FranceAgriMer` |
+| `valeur` | nombre | `13.50` | tel que publié par la source |
+| `unite` | texte | `EUR/kg` | varie selon la source : `EUR/kg`, `EUR/tonne`, ou un indice base 100 (ex. INSEE) — ne pas comparer deux `unite` différentes sans conversion |
+
+`data/schema/indices_marche.csv` contient 3 lignes **réelles**, reprises de
+`data/SOURCES_PRIX.md` (#5) : beurre RNM, farine INSEE, sucre FranceAgriMer.
+Contrairement aux exemples de `releves_prix.csv`, celles-ci ne sont pas fictives.
+
 ## Décisions prises (16/12)
 
 1. **HT/TTC** : à vérifier pour chaque fournisseur individuellement, puis tout
@@ -108,9 +135,5 @@ soit prêt dès que les réponses de l'interview arrivent.
    `beurre-tourage-standard`), pas de produit générique qui mélangerait les deux.
 3. **Fiabilité fournisseur** : table `fiabilite_fournisseurs` ajoutée au format,
    à peupler après l'interview boulanger (jeudi après-midi).
-
-## Suite
-
-Produits manquants (sucre, farines T45/T65, seigle T130, œuf liquide),
-`type_prix`, `source_type = simule`, table `indices_marche` et
-`date_fin_validite` : voir le ticket #29.
+4. **Produits manquants, `type_prix`, `simule`, `indices_marche`,
+   `date_fin_validite`** (#29) : ajoutés ci-dessus.
