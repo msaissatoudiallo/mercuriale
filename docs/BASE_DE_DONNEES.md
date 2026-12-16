@@ -175,7 +175,7 @@ Une ligne = un prix proposé sur un devis, un catalogue ou un tarif validé. Mê
 |---|---|---|
 | `boulangerie_id`, `document_id`, `fournisseur_id` | liens | nouveau |
 | `date_fin_validite` | date | un devis expire : au-delà, il ne sert plus à comparer (comme dans le ticket data #29) |
-| `type_prix` | `habituel` ou `promo` | une promo ne se compare pas à un prix habituel (comme dans le ticket data #29) |
+| `type_prix` | `habituel`, `promo` ou `au_cours` | une promo ne se compare pas à un prix habituel ; `au_cours` = prix qui suit le marché, comme le beurre (mêmes valeurs que le format data, ticket #29) |
 
 ### `alertes` (CMO, + liens)
 
