@@ -1,0 +1,214 @@
+/*
+  Styles globaux du front Mercuriale : design « Lumière de four ».
+
+  Source : démo des CMO (Kevin, Corto, Evan, Faly), fichier index.html de
+  https://mercuriale-demo.vercel.app, relevé le 16/12/2026. Les valeurs sont
+  recopiées telles quelles : le design est validé par tout le monde et ne doit
+  pas changer. Seul ajout : le nom de la police de titre installée avec npm
+  (voir --font-titre).
+
+  Le fichier suit l'ordre de la démo, en deux couches :
+    1. le design de base (variables, remise à zéro, titres) ;
+    2. la couche « Lumière de four », qui remplace une partie des valeurs de
+       base. Choix : garder les deux couches comme dans la démo plutôt que de
+       les fusionner, pour pouvoir comparer ligne à ligne avec le fichier des
+       CMO si un écart apparaît.
+*/
+
+/* =====================================================================
+   1. DESIGN DE BASE (démo CMO, lignes 15 à 121 et 284 à 299)
+   ===================================================================== */
+
+:root {
+  /* Surfaces et encre */
+  --encre: #141418;
+  --encre-douce: #24242C;
+  --encre-texte-clair: #C8C7D1;
+  --farine: #F6F4EF;
+  --surface: #FFFFFF;
+  --surface-alt: #EFECE5;
+  --trait: #E8E4DC;
+  --trait-fort: #D5D0C6;
+  --trait-champ: #8A857B; /* contour des champs : >= 3:1 sur blanc et farine */
+
+  /* Textes (tous >= WCAG AA sur #FFF et #F6F4EF) */
+  --texte: #141418;
+  --texte-sec: #5C5B66;
+  --texte-meta: #666570;
+
+  /* Marque : jaune beurre */
+  --beurre: #FFC93C;
+  --beurre-hover: #F5BC28;
+  --beurre-clair: #FFF5D6;
+  --beurre-encre: #4A3800;
+
+  /* Sémantique stricte : chaque couleur a un seul sens */
+  /* 1. Hausse de prix : pastille claire framboise */
+  --framboise: #B51B4C;
+  --framboise-clair: #FCEBF0;
+
+  /* 2. Économie / validé / baisse marché : pistache */
+  --pistache: #0F6B46;
+  --pistache-vif: #2DBE7E;
+  --pistache-clair: #E3F6EC;
+
+  /* 3. À vérifier / photo floue : orange ambre bien distinct du beurre */
+  --ambre: #9A3412;
+  --ambre-bord: #EA580C;
+  --ambre-clair: #FFECD8;
+  --ambre-vif: #FB923C; /* point « à valider » sur la carte Encre */
+
+  /* 4. Document suspect / refus bloquant : bandeau plein rouge + texte blanc */
+  --danger: #B91C1C;
+  --danger-sombre: #991B1B;
+  --danger-clair: #FEECEC;
+  --danger-vif: #F87171; /* point « suspect » sur la carte Encre */
+
+  /* 5. Info / doutes de comparaison / focus */
+  --myrtille: #3545C9;
+  --myrtille-focus: #4A5CF0;
+  --myrtille-clair: #EEF0FE;
+
+  /* Typographie */
+  /* Ajout : 'Bricolage Grotesque Variable' est le nom de la police installée
+     avec @fontsource (hébergée chez nous, sans appel à Google Fonts). */
+  --font-titre: 'Bricolage Grotesque Variable', 'Bricolage Grotesque', 'Avenir Next', system-ui, sans-serif;
+  --font-texte: 'Figtree', 'Avenir Next', system-ui, sans-serif;
+  --font-mono: 'DM Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Rayons */
+  --r-sm: 10px;
+  --r-md: 16px;
+  --r-lg: 22px;
+  --r-xl: 28px;
+  --r-pill: 999px;
+
+  /* Élévation sobre */
+  --ombre-sm: 0 1px 2px rgba(20, 20, 24, 0.05);
+  --ombre-md: 0 2px 6px rgba(20, 20, 24, 0.04), 0 12px 28px rgba(20, 20, 24, 0.06);
+  --ombre-sheet: 0 -10px 36px rgba(20, 20, 24, 0.18);
+
+  /* Mouvement */
+  --t-rapide: 110ms;
+  --t-normal: 200ms;
+  --courbe: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  /* Gabarits */
+  --sidebar-w: 260px;
+  --nav-h: 74px;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html {
+  margin: 0;
+  background: var(--farine);
+  color: var(--texte);
+  font-family: var(--font-texte);
+  font-size: 16px;
+  line-height: 1.4;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background: var(--farine);
+  font-variant-numeric: tabular-nums;
+}
+a { color: inherit; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { -webkit-appearance: none; appearance: none; }
+a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible {
+  outline: 3px solid var(--myrtille-focus);
+  outline-offset: 2px;
+}
+[hidden] { display: none !important; }
+.sr {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+
+
+h1 {
+  margin: 0;
+  font-family: var(--font-titre);
+  font-size: 32px;
+  line-height: 1.06;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+h2 {
+  margin: 0;
+  font-family: var(--font-titre);
+  font-size: 19px;
+  line-height: 1.15;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+
+/* =====================================================================
+   2. COUCHE « LUMIÈRE DE FOUR » (démo CMO, lignes 1826 à 1885)
+   Elle est placée après la base : à valeur égale, la dernière règle lue
+   par le navigateur l'emporte, c'est ce qui la fait « remplacer » la base.
+   ===================================================================== */
+
+:root {
+  --encre: #17130E;
+  --encre-douce: #2A241C;
+  --encre-texte-clair: #D9D2C6;
+  --farine: #F5F1E9;
+  --surface-alt: #ECE7DD;
+  --trait: rgba(40, 28, 8, 0.09);
+  --trait-fort: rgba(40, 28, 8, 0.17);
+  --texte: #17130E;
+  --texte-sec: #575249;
+  --texte-meta: #615C52;
+  --beurre-hover: #FFBE2E;
+  --braise: #FF7A1A;
+  /* Info : ardoise calme à la place du bleu lavande */
+  --myrtille: #2B3A55;
+  --myrtille-clair: #EDF0F4;
+  --r-md: 18px; --r-lg: 26px; --r-xl: 32px;
+  --verre: rgba(255, 255, 255, 0.62);
+  --verre-bord: rgba(255, 255, 255, 0.78);
+  --papier: rgba(255, 255, 255, 0.80);
+  --ombre-sm: 0 1px 1px rgba(60, 40, 10, 0.04), 0 10px 26px -14px rgba(90, 58, 10, 0.20);
+  --ombre-md: 0 2px 4px rgba(60, 40, 10, 0.05), 0 22px 44px -20px rgba(90, 58, 10, 0.30);
+  --ombre-verre: inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 -1px 0 rgba(40, 28, 8, 0.05), 0 1px 2px rgba(40, 25, 5, 0.08), 0 18px 40px -14px rgba(60, 36, 4, 0.34);
+  --ombre-sheet: 0 -18px 60px rgba(30, 18, 2, 0.28);
+  --t-rapide: 140ms; --t-normal: 260ms;
+  --courbe: cubic-bezier(0.16, 1, 0.3, 1);
+  --ressort: cubic-bezier(0.22, 1.25, 0.36, 1);
+  --ressort-doux: cubic-bezier(0.22, 1, 0.36, 1);
+  --nav-h: 76px;
+}
+@supports (transition-timing-function: linear(0, 1)) {
+  :root { --ressort: linear(0, 0.009, 0.035 2.1%, 0.141 4.4%, 0.723 12.9%, 0.938 16.7%, 1.017 19.4%, 1.067 22.4%, 1.089 25.3%, 1.09 28.2%, 1.066 33.5%, 1.011 43.3%, 0.993 49.8%, 0.994 62.7%, 1);
+    --ressort-doux: linear(0, 0.006, 0.025 2.8%, 0.101 6.1%, 0.539 18.9%, 0.721 25.3%, 0.849 31.5%, 0.937 38.1%, 0.968 41.8%, 0.991 45.7%, 1.006 50.1%, 1.015 55%, 1.017 63.9%, 1.001 85.9%, 1); }
+}
+
+::selection { background: var(--beurre); color: var(--encre); }
+html { background: var(--farine); font-feature-settings: 'kern' 1, 'liga' 1, 'calt' 1; text-rendering: optimizeLegibility; }
+body { background: transparent; }
+h1, h2 { text-wrap: balance; }
+p { text-wrap: pretty; }
+
+/* Fond : la lumière du four (fixe, jamais animée) + grain léger.
+   Peint sur la racine : aucun calque en plus. Safari sur iPhone/iPad ignore background-attachment: fixed,
+   on y garde donc un calque fixe (seul cas où il est utile). */
+:root {
+  --fond-four:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .055 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E"),
+    radial-gradient(120% 60% at 8% -8%, rgba(255, 201, 60, 0.36), rgba(255, 201, 60, 0) 60%),
+    radial-gradient(90% 46% at 104% 2%, rgba(255, 138, 76, 0.22), rgba(255, 138, 76, 0) 62%),
+    radial-gradient(80% 40% at 50% 108%, rgba(45, 190, 126, 0.07), rgba(45, 190, 126, 0) 70%);
+}
+html { background: var(--fond-four), var(--farine); background-attachment: fixed; }
+@supports (-webkit-touch-callout: none) {
+  html { background: var(--farine); }
+  body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: 100vh; height: 100lvh; z-index: -1; pointer-events: none; background: var(--fond-four), var(--farine); }
+}
+
+/* ---------- Titres ---------- */
+h1 { font-size: 38px; line-height: 1; letter-spacing: -0.045em; }
+h2 { font-size: 21px; letter-spacing: -0.025em; }
