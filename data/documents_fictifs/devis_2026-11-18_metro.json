@@ -1,0 +1,31 @@
+{
+  "type_document": "devis",
+  "fournisseur_nom": "Metro",
+  "fournisseur_slug": "metro",
+  "numero_document": "MET-DEV-2026-3310",
+  "date_document": "2026-11-18",
+  "demo": true,
+  "lignes": [
+    {
+      "libelle_exact": "Sucre blanc cristallisé, sac 25kg",
+      "produit": "Sucre blanc",
+      "product_id": "sucre-blanc-standard",
+      "quantite": 1,
+      "poids_ou_volume_unitaire": 25,
+      "unite_contenance": "kg",
+      "nb_unites_par_colis": 1,
+      "ht_ou_ttc_source": "HT",
+      "taux_tva": 0.055,
+      "confiance": 0.9,
+      "doute": false,
+      "motif_doute": null,
+      "type_prix": "habituel",
+      "date_fin_validite": "2027-01-31",
+      "prix_unitaire_ht": 21.0,
+      "montant_ht": 21.0,
+      "unite_base": "kg",
+      "quantite_base": 25,
+      "prix_par_unite_base": 0.84
+    }
+  ]
+}

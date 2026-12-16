@@ -1,0 +1,29 @@
+{
+  "type_document": "facture",
+  "fournisseur_nom": "Metro",
+  "fournisseur_slug": "metro",
+  "numero_document": "MET-2026-11-9981",
+  "date_document": "2026-11-08",
+  "demo": true,
+  "lignes": [
+    {
+      "libelle_exact": "Œufs catégorie A, boîte de 360",
+      "produit": "Œufs catégorie A",
+      "product_id": "oeufs-cat-a-standard",
+      "quantite": 1,
+      "poids_ou_volume_unitaire": 1,
+      "unite_contenance": "unite",
+      "nb_unites_par_colis": 360,
+      "ht_ou_ttc_source": "HT",
+      "taux_tva": 0.055,
+      "confiance": 0.93,
+      "doute": false,
+      "motif_doute": null,
+      "prix_unitaire_ht": 165.0,
+      "montant_ht": 165.0,
+      "unite_base": "unite",
+      "quantite_base": 360,
+      "prix_par_unite_base": 0.4583
+    }
+  ]
+}

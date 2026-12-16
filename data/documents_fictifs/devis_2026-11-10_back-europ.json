@@ -1,0 +1,31 @@
+{
+  "type_document": "devis",
+  "fournisseur_nom": "Back Europ",
+  "fournisseur_slug": "back-europ",
+  "numero_document": "BE-DEV-2026-1187",
+  "date_document": "2026-11-10",
+  "demo": true,
+  "lignes": [
+    {
+      "libelle_exact": "Crème liquide 35%, carton 12x1L",
+      "produit": "Crème liquide 35%",
+      "product_id": "creme-liquide-35-standard",
+      "quantite": 1,
+      "poids_ou_volume_unitaire": 1,
+      "unite_contenance": "L",
+      "nb_unites_par_colis": 12,
+      "ht_ou_ttc_source": "HT",
+      "taux_tva": 0.055,
+      "confiance": 0.6,
+      "doute": true,
+      "motif_doute": "prix estimé, Back Europ ne publie aucun prix (SOURCES_PRIX.md)",
+      "type_prix": "habituel",
+      "date_fin_validite": "2027-02-10",
+      "prix_unitaire_ht": 84.0,
+      "montant_ht": 84.0,
+      "unite_base": "L",
+      "quantite_base": 12,
+      "prix_par_unite_base": 7.0
+    }
+  ]
+}

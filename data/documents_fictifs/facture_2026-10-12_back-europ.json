@@ -1,0 +1,29 @@
+{
+  "type_document": "facture",
+  "fournisseur_nom": "Back Europ",
+  "fournisseur_slug": "back-europ",
+  "numero_document": "BE-26-4471",
+  "date_document": "2026-10-12",
+  "demo": true,
+  "lignes": [
+    {
+      "libelle_exact": "Beurre de tourage AOP, carton 20kg",
+      "produit": "Beurre de tourage",
+      "product_id": "beurre-tourage-aop",
+      "quantite": 1,
+      "poids_ou_volume_unitaire": 20,
+      "unite_contenance": "kg",
+      "nb_unites_par_colis": 1,
+      "ht_ou_ttc_source": "HT",
+      "taux_tva": 0.055,
+      "confiance": 0.95,
+      "doute": false,
+      "motif_doute": null,
+      "prix_unitaire_ht": 175.0,
+      "montant_ht": 175.0,
+      "unite_base": "kg",
+      "quantite_base": 20,
+      "prix_par_unite_base": 8.75
+    }
+  ]
+}

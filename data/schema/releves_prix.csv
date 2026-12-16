@@ -4,3 +4,16 @@ obs-002,transgourmet,creme-liquide-35-standard,Crème liquide 35% Debic brique 1
 obs-003,back-europ,beurre-tourage-aop,Beurre de tourage AOP carton 20kg,2026-11-05,catalogue_fournisseur,habituel,exemple_fictif,carton 20kg,20,kg,178.00,HT,,8.90,EUR,
 obs-004,promocash,farine-t55-standard,Farine T55 offre Caroline,2026-11-20,catalogue_fournisseur,promo,exemple_fictif,sac 1kg,1,kg,0.55,HT,,0.55,EUR,2026-12-31
 obs-005,gabopla,beurre-tourage-standard,Beurre de tourage estimé,2026-11-10,simule,au_cours,exemple_fictif,carton 25kg,25,kg,212.50,HT,,8.50,EUR,
+facture_2026-09-05_moulin-vallee-L1,moulin-de-la-vallee,farine-t55-standard,"Farine T55, sac de 25kg",2026-09-05,facture_boulanger,habituel,facture_2026-09-05_moulin-vallee.json,1x25kg,25,kg,19.4313,TTC,0.055,0.7772,EUR,
+facture_2026-10-05_moulin-vallee-L1,moulin-de-la-vallee,farine-t55-standard,"Farine T55, sac de 25kg",2026-10-05,facture_boulanger,habituel,facture_2026-10-05_moulin-vallee.json,1x25kg,25,kg,19.6777,TTC,0.055,0.7872,EUR,
+facture_2026-11-05_moulin-vallee-L1,moulin-de-la-vallee,farine-t55-standard,"Farine T55, sac de 25kg",2026-11-05,facture_boulanger,habituel,facture_2026-11-05_moulin-vallee.json,1x25kg,25,kg,24.2464,TTC,0.055,0.97,EUR,
+facture_2026-10-12_back-europ-L1,back-europ,beurre-tourage-aop,"Beurre de tourage AOP, carton 20kg",2026-10-12,facture_boulanger,habituel,facture_2026-10-12_back-europ.json,1x20kg,20,kg,175.0,HT,0.055,8.75,EUR,
+facture_2026-11-12_back-europ-L1,back-europ,beurre-tourage-aop,"Beurre de tourage AOP, carton 20kg",2026-11-12,facture_boulanger,habituel,facture_2026-11-12_back-europ.json,1x20kg,20,kg,179.6,HT,0.055,8.98,EUR,
+facture_2026-10-01_transgourmet-L1,transgourmet,creme-liquide-35-standard,"Crème UHT 35% Debic, carton 12x1L",2026-10-01,facture_boulanger,habituel,facture_2026-10-01_transgourmet.json,12x1L,12,L,90.0,HT,0.055,7.5,EUR,
+facture_2026-11-01_transgourmet-L1,transgourmet,creme-liquide-35-standard,"Crème UHT 35% Debic, carton 12x1L",2026-11-01,facture_boulanger,habituel,facture_2026-11-01_transgourmet.json,12x1L,12,L,93.0,HT,0.055,7.75,EUR,
+facture_2026-11-08_metro-L1,metro,oeufs-cat-a-standard,"Œufs catégorie A, boîte de 360",2026-11-08,facture_boulanger,habituel,facture_2026-11-08_metro.json,360x1unite,360,unite,165.0,HT,0.055,0.4583,EUR,
+devis_2026-11-20_promocash-L1,promocash,farine-t55-standard,"Farine de blé type 55, offre Caroline 1kg",2026-11-20,catalogue_fournisseur,promo,devis_2026-11-20_promocash.json,1x1kg,1,kg,0.55,HT,0.055,0.55,EUR,2026-12-31
+devis_2026-11-15_ducreux-L1,ducreux,beurre-tourage-standard,"Beurre de tourage, carton 25kg",2026-11-15,simule,habituel,devis_2026-11-15_ducreux.json,1x25kg,25,kg,215.0,HT,0.055,8.6,EUR,2027-02-15
+devis_2026-11-18_metro-L1,metro,sucre-blanc-standard,"Sucre blanc cristallisé, sac 25kg",2026-11-18,catalogue_fournisseur,habituel,devis_2026-11-18_metro.json,1x25kg,25,kg,21.0,HT,0.055,0.84,EUR,2027-01-31
+devis_2026-11-10_back-europ-L1,back-europ,creme-liquide-35-standard,"Crème liquide 35%, carton 12x1L",2026-11-10,simule,habituel,devis_2026-11-10_back-europ.json,12x1L,12,L,84.0,HT,0.055,7.0,EUR,2027-02-10
+devis_2026-11-22_gabopla-L1,gabopla,beurre-tourage-aop,"Beurre de tourage AOP, carton 20kg",2026-11-22,simule,au_cours,devis_2026-11-22_gabopla.json,1x20kg,20,kg,170.0,HT,0.055,8.5,EUR,2027-02-22
