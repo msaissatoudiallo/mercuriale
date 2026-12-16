@@ -2,4 +2,54 @@
 
 API en Python avec FastAPI : réception des documents, lecture par l'IA, calculs des prix au kilo, alertes.
 
-À venir.
+État actuel : squelette qui démarre (route `/health`). Le reste arrive avec les prochains tickets.
+
+## Fichiers
+
+| Fichier | Rôle |
+|---|---|
+| `main.py` | L'application FastAPI et la route `GET /health` |
+| `config.py` | Lecture des variables d'environnement (aucune clé dans le code) |
+| `requirements.txt` | Les dépendances, avec leurs versions figées |
+
+## Lancer le serveur en local
+
+À faire une seule fois, depuis le dossier `backend/` :
+
+```bash
+python -m venv .venv
+./.venv/Scripts/python -m pip install -r requirements.txt
+```
+
+Sous macOS ou Linux, remplacer `./.venv/Scripts/python` par `./.venv/bin/python`.
+
+Le fichier `.env` est facultatif pour l'instant (une valeur par défaut existe). Pour le créer, copier le modèle qui est à la racine du dépôt :
+
+```bash
+cp ../.env.example ../.env
+```
+
+Le `.env` n'est jamais envoyé sur GitHub : ne jamais y mettre de clé ailleurs que dans ce fichier.
+
+Démarrer le serveur :
+
+```bash
+./.venv/Scripts/python -m uvicorn main:app --reload --port 8000
+```
+
+Arrêter le serveur : `Ctrl + C`.
+
+## Vérifier que ça marche
+
+| Adresse | Résultat attendu |
+|---|---|
+| http://localhost:8000/health | `{"status":"ok"}` |
+| http://localhost:8000/docs | la documentation automatique « Mercuriale API » |
+
+## Variables d'environnement
+
+| Variable | Rôle | Valeur par défaut |
+|---|---|---|
+| `FRONTEND_URL` | Adresse du front autorisée à appeler l'API | `http://localhost:5173` |
+
+Les clés (Gemini, Supabase) seront ajoutées avec les tickets qui en ont besoin.
