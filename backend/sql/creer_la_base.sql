@@ -125,7 +125,8 @@ create table if not exists public.alertes (
   boulangerie_id uuid not null references public.boulangeries (id) on delete cascade,
   document_id bigint references public.documents (id) on delete set null,
   fournisseur_id bigint references public.fournisseurs (id) on delete set null,
-  type_alerte text not null check (type_alerte in ('hausse', 'moins_cher_ailleurs')),
+  type_alerte text not null
+    check (type_alerte in ('hausse', 'moins_cher_ailleurs', 'hausse_et_moins_cher_ailleurs')),
   numero_document text,
   date_document date,
   produit text,
@@ -148,6 +149,10 @@ create table if not exists public.alertes (
   message_negociation text,
   redaction_ia_conservee boolean
 );
+-- Mise à jour d'une base déjà créée : 3e type d'alerte (hausse ET moins cher ailleurs)
+alter table public.alertes drop constraint if exists alertes_type_alerte_check;
+alter table public.alertes add constraint alertes_type_alerte_check
+  check (type_alerte in ('hausse', 'moins_cher_ailleurs', 'hausse_et_moins_cher_ailleurs'));
 create index if not exists alertes_boulangerie
   on public.alertes (boulangerie_id, created_at);
 
