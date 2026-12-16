@@ -15,7 +15,20 @@ main      ← version stable, celle qu'on montre (jamais de travail direct ici)
 - `product` et `data` partent de `dev` et reviennent dans `dev` par une **Pull Request**.
 - Pour chaque ticket, on crée une branche `feat/<nom-court>` à partir de `product` ou `data`, et on la renvoie dans sa branche de binôme par une Pull Request.
 - `dev` part vers `main` par une Pull Request, **uniquement quand tout marche** (en général à la fin d'un milestone).
-- Chaque Pull Request est relue par au moins une autre personne avant d'être fusionnée.
+- Chaque Pull Request, **même vers `product` ou `data`**, est relue par au moins une autre personne avant d'être fusionnée. Pour valider, on utilise le bouton **Review changes → Approve** (un simple commentaire ne compte pas comme une approbation).
+- **Force push interdit** sur `main`, `dev`, `product` et `data`, sauf accord de toute l'équipe.
+
+## Qui modifie quels dossiers
+
+Git ne crée un conflit que si deux personnes modifient le même fichier. Chacun travaille donc dans ses dossiers :
+
+| Dossier ou fichier | Qui |
+|---|---|
+| `backend/`, `frontend/`, `.env.example`, `.gitignore` | Melvyn |
+| `docs/`, `reference/`, `README.md` à la racine | Aïssatou |
+| `data/` | Audrey, Jane |
+
+Pour toucher au dossier d'un autre, on le prévient d'abord.
 
 ## Un ticket par tâche
 
@@ -46,15 +59,23 @@ type(portée): ce qui change (#numéro du ticket)
 | `docs` | documentation |
 | `test` | tests |
 | `chore` | configuration, outillage, rangement |
+| `refactor` | on réorganise le code sans ajouter de fonctionnalité |
 
 Exemples :
-- `feat(backend): route /health qui répond OK (#4)`
-- `data(backtest): import des prix Metro 2023-2025 (#9)`
-- `docs(readme): section installation (#2)`
+- `feat(backend): route /health qui répond OK (#6)`
+- `data(sources): tableau des sources de prix fournisseurs (#5)`
+- `docs(workflow): règles de branches et de commits (#10)`
 
-Dans la Pull Request, écrire `Closes #4`.
+On ne commite jamais sur un ticket parent (`Data`, `Product`, `Commun`) : toujours sur le ticket de la tâche.
 
-**Attention :** GitHub ne ferme un ticket tout seul que si la Pull Request arrive dans la branche par défaut (`dev`). Pour une Pull Request `feat/...` → `product` ou `data`, **on ferme le ticket à la main** après la fusion.
+**Ajouter les fichiers un par un :** `git add <fichier précis>`. Jamais `git add .` ni `git add *` (on risque d'envoyer un `.env` ou un fichier qui n'a rien à voir).
+
+## Fermer les tickets
+
+GitHub ne ferme un ticket tout seul que si la Pull Request arrive dans la branche par défaut (`dev`).
+
+- Pull Request `feat/...` → `product` ou `data` : écrire `Ticket #7` dans la description, puis **fermer le ticket à la main** après la fusion.
+- Pull Request `product` ou `data` → `dev` : écrire `Closes #n` pour les tickets encore ouverts.
 
 ## Le cycle d'une tâche
 
@@ -63,15 +84,20 @@ git checkout product                  # ou data
 git pull origin product               # récupérer le dernier travail du binôme
 git checkout -b feat/ecran-scanner    # une branche pour ce ticket
 # ... travailler ...
+git status                            # vérifier la liste : aucun .env, aucun fichier en trop
 git add <fichiers précis>
 git commit -m "feat(frontend): écran Scanner (#7)"
 git push origin feat/ecran-scanner
 ```
 
 Puis sur GitHub :
-1. Pull Request `feat/ecran-scanner` → `product`, avec `Closes #7` dans la description.
-2. Relecture par une autre personne, puis fusion.
+1. Pull Request `feat/ecran-scanner` → `product`, avec `Ticket #7` dans la description.
+2. Relecture par une autre personne (Approve), puis fusion.
 3. Fermer le ticket #7 à la main (la fusion dans `product` ne le ferme pas).
+
+À retenir :
+- `git pull origin product` (ou `data`) **avant de commencer et avant chaque push** sur une branche partagée.
+- Après une fusion faite en local (`git merge`), **toujours `git push`** : sinon GitHub et l'hébergeur ne voient rien.
 
 ## Sécurité
 
