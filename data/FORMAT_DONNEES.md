@@ -66,6 +66,13 @@ qu'il vienne d'une facture ou d'un catalogue.
 comparaison entre fournisseurs. `ht_ou_ttc_source` et `taux_tva` ne servent qu'à
 tracer la conversion, jamais à comparer directement.
 
+**Les 3 lignes de `data/schema/releves_prix.csv` sont fictives**, inventées pour
+illustrer le format (`source_reference = exemple_fictif`). Elles ne correspondent
+à aucune vraie source : Back Europ ne publie aucun prix public, et le prix de crème
+indiqué n'est pas le prix réel observé par Jane (voir `data/SOURCES_PRIX.md`, #5).
+**À ne jamais utiliser dans le backtest** — elles servent uniquement à vérifier
+que le format tient, en attendant les vraies données de la collecte (#5).
+
 ## Ce que ce format permet
 
 - **Scénarios best/moyen/pire fournisseur** (demande de Hakim) : pour un `product_id`
