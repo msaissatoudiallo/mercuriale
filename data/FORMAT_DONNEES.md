@@ -101,3 +101,9 @@ soit prêt dès que les réponses de l'interview arrivent.
    `beurre-tourage-standard`), pas de produit générique qui mélangerait les deux.
 3. **Fiabilité fournisseur** : table `fiabilite_fournisseurs` ajoutée au format,
    à peupler après l'interview boulanger (jeudi après-midi).
+
+## Suite
+
+Produits manquants (sucre, farines T45/T65, seigle T130, œuf liquide),
+`type_prix`, `source_type = simule`, table `indices_marche` et
+`date_fin_validite` : voir le ticket #29.
