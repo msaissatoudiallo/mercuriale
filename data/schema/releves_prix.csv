@@ -1,6 +1,6 @@
 observation_id,supplier_id,product_id,libelle_brut,date_observation,source_type,type_prix,source_reference,conditionnement_libelle,quantite_conditionnement,unite_conditionnement,prix_conditionnement,ht_ou_ttc_source,taux_tva,prix_unitaire_ht,devise,date_fin_validite
 obs-001,moulin-de-la-vallee,farine-t55-standard,Farine T55 sac 25kg,2026-11-03,facture_boulanger,habituel,exemple_fictif,sac 25kg,25,kg,22.50,TTC,0.055,0.85,EUR,
-obs-002,transgourmet,creme-liquide-35-standard,Crème liquide 35% Debic brique 1L x12,2026-11-01,catalogue_fournisseur,habituel,exemple_fictif,carton 12x1L,12,L,38.40,HT,,3.20,EUR,
+obs-002,transgourmet,creme-liquide-35-standard,Crème liquide 35% Debic brique 1L x12,2026-11-01,catalogue_fournisseur,promo,exemple_fictif,carton 12x1L,12,L,38.40,HT,,3.20,EUR,2026-11-30
 obs-003,back-europ,beurre-tourage-aop,Beurre de tourage AOP carton 20kg,2026-11-05,catalogue_fournisseur,habituel,exemple_fictif,carton 20kg,20,kg,178.00,HT,,8.90,EUR,
 obs-004,promocash,farine-t55-standard,Farine T55 offre Caroline,2026-11-20,catalogue_fournisseur,promo,exemple_fictif,sac 1kg,1,kg,0.55,HT,,0.55,EUR,2026-12-31
 obs-005,gabopla,beurre-tourage-standard,Beurre de tourage estimé,2026-11-10,simule,au_cours,exemple_fictif,carton 25kg,25,kg,212.50,HT,,8.50,EUR,

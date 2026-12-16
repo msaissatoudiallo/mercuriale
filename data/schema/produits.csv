@@ -1,6 +1,7 @@
 product_id,product_name,qualite,category,unite_reference
 beurre-tourage-aop,Beurre de tourage,AOP,beurre,kg
 beurre-tourage-standard,Beurre de tourage,standard,beurre,kg
+beurre-plaquette-standard,Beurre plaquette 250g,standard,beurre,kg
 farine-t55-standard,Farine T55,standard,farine,kg
 farine-t45-standard,Farine T45,standard,farine,kg
 farine-t65-standard,Farine T65,standard,farine,kg

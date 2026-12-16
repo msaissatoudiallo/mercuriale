@@ -1,4 +1,4 @@
-date,product_id,source,valeur,unite
-2026-12-15,beurre-tourage-standard,RNM,13.50,EUR/kg
-2026-11-30,farine-t55-standard,INSEE,94.66,indice_base_100_2025
-2026-10-30,sucre-blanc-standard,FranceAgriMer,503,EUR/tonne
+date,product_id,source,valeur,unite,serie_source
+2026-12-15,beurre-plaquette-standard,RNM,13.50,EUR/kg,RNM beurre plaquette 250g
+2026-11-30,farine-t55-standard,INSEE,94.66,indice_base_100_2025,INSEE 011814700 (farine de céréales, IPC - approximation de la T55)
+2026-09-01,sucre-blanc-standard,FranceAgriMer,503,EUR/tonne,Info'Sucre n°284 (bulletin du 30/10/2026, prix moyen UE de septembre 2026)

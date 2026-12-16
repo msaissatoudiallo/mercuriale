@@ -117,15 +117,23 @@ sans source publique (`source_type = simule`).
 
 | Champ | Type | Exemple | Note |
 |---|---|---|---|
-| `date` | date | `2026-12-15` | date de la cotation ou de l'indice |
-| `product_id` | FK → produits | `beurre-tourage-standard` | |
+| `date` | date | `2026-12-15` | date de la cotation ou de l'indice — **la date du prix lui-même**, pas forcément la date de publication du bulletin (ex. sucre : prix de septembre publié le 30/10) |
+| `product_id` | FK → produits | `beurre-plaquette-standard` | |
 | `source` | texte | `RNM` | `RNM` / `INSEE` / `FranceAgriMer` |
 | `valeur` | nombre | `13.50` | tel que publié par la source |
 | `unite` | texte | `EUR/kg` | varie selon la source : `EUR/kg`, `EUR/tonne`, ou un indice base 100 (ex. INSEE) — ne pas comparer deux `unite` différentes sans conversion |
+| `serie_source` | texte | `RNM beurre plaquette 250g` | la série exacte citée, pour tracer ce que l'indice représente vraiment (voir note ci-dessous) |
 
 `data/schema/indices_marche.csv` contient 3 lignes **réelles**, reprises de
 `data/SOURCES_PRIX.md` (#5) : beurre RNM, farine INSEE, sucre FranceAgriMer.
 Contrairement aux exemples de `releves_prix.csv`, celles-ci ne sont pas fictives.
+Chacune est une **approximation à signaler**, pas une correspondance exacte :
+- Le beurre RNM cote la **plaquette 250g** (produit `beurre-plaquette-standard`),
+  pas le beurre de tourage utilisé en boulangerie — ne pas les confondre dans le
+  backtest.
+- La farine INSEE est l'indice des prix à la consommation « farine de céréales »
+  en général, pas spécifiquement la T55 — une approximation de tendance, pas de
+  niveau de prix.
 
 ## Décisions prises (16/12)
 
