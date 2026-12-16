@@ -1,0 +1,1 @@
+observation_id,supplier_id,product_id,libelle_brut,date_observation,source_type,source_reference,conditionnement_libelle,quantite_conditionnement,unite_conditionnement,prix_conditionnement,ht_ou_ttc_source,taux_tva,prix_unitaire_ht,devise
