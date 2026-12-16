@@ -17,7 +17,7 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { BOULANGERIE, MODE_DEMO, charger, demoReinitialiser, etat } from './etat.js'
+import { BOULANGERIE, MODE_DEMO, annoncer, charger, demoReinitialiser, etat } from './etat.js'
 import { estSuspect } from './outils/formats.js'
 
 const route = useRoute()
@@ -228,7 +228,10 @@ function titreDocument() {
 async function apresNavigation() {
   const chemin = route.path
   const sens = routePrecedente === null ? 'onglet' : sensNavigation(routePrecedente, chemin)
+  oublierResultats(routePrecedente, chemin)
   routePrecedente = chemin
+  // Hors de l'étape « Changer d'avis », on oublie d'où l'on venait
+  if (!route.meta.changer) etat.venuDeDecision = null
   // Nouvel écran : on ferme la feuille du bas et on oublie « message copié », comme la démo
   etat.sheet = null
   etat.copie = false
@@ -250,9 +253,47 @@ async function apresNavigation() {
   }
   premierRenduFait = true
   document.title = titreDocument()
+  // Le titre est le même avant et après « Changer d'avis » : on le dit aux lecteurs d'écran
+  if (route.meta.changer && ecranEl.value?.querySelector('.rappel-changer')) {
+    annoncer("Changer d'avis : choisissez à nouveau, ou revenez à votre décision avec le bouton Retour.")
+  }
+}
+
+/**
+ * Une décision qu'on vient de prendre affiche « C'est noté ». Une fois
+ * l'écran quitté, et si les données la connaissent, on l'oublie : en y
+ * revenant, on voit « Votre décision » et le bouton « Changer d'avis ».
+ * Repris du gestionnaire « hashchange » de la démo.
+ */
+function oublierResultats(avant, apres) {
+  const idAvant = (String(avant || '').match(/^\/decision\/(\d+)/) || [])[1]
+  const idApres = (apres.match(/^\/decision\/(\d+)/) || [])[1]
+  for (const cle of Object.keys(etat.resultats)) {
+    // On est resté sur cette décision (par exemple « Changer d'avis ») : on la garde
+    if (idAvant === cle && idApres === cle) continue
+    const connue = ((etat.donnees && etat.donnees.decisions) || []).some(
+      (x) => String(x.alerte_id) === cle && x.alerte && x.choix === etat.resultats[cle].choix,
+    )
+    if (connue) delete etat.resultats[cle]
+  }
+}
+
+/**
+ * L'écran change sans que l'adresse change (une décision vient d'être prise) :
+ * on rejoue l'entrée comme pour un nouvel écran, on remonte en haut et on
+ * replace le plateau. La démo appelait afficher({ navigation: true }).
+ */
+async function apresReaffichage() {
+  await nextTick()
+  window.scrollTo(0, 0)
+  jouerEntree('onglet')
+  ajusterPied()
+  animerPied('onglet')
+  margesDefilement()
 }
 
 watch(() => route.fullPath, apresNavigation)
+watch(() => etat.reaffichage, apresReaffichage)
 // Le plateau apparaît ou disparaît (Décision, Valider) : on réserve sa place
 watch(() => etat.pied, () => nextTick(() => { ajusterPied(); margesDefilement() }))
 

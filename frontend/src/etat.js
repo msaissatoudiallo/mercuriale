@@ -67,11 +67,23 @@ export const etat = reactive({
   mobile: window.innerWidth < 900, // vrai sur téléphone (moins de 900 px), mis à jour par la coque
   annonce: '', // phrase lue par les lecteurs d'écran (zone « live »)
   origineRetour: '#/', // Décision : écran où revient le bouton Retour
+  venuDeDecision: null, // Décision : id de l'alerte dont on a ouvert « Changer d'avis » (le retour défait cette étape)
+  reaffichage: 0, // augmente quand un écran change sans changer d'adresse (après une décision) : la coque rejoue l'entrée
   heroAnimeFait: false, // Aujourd'hui : vrai une fois le compteur « à gagner » animé
   dernierHeroMontant: null, // Aujourd'hui : montant affiché la dernière fois (le compteur repart de lui)
   fichiersDeposes: null, // fichiers glissés sur la barre latérale, à reprendre par le Scanner
   scan: scanDeDepart(), // écran Scanner
 })
+
+/**
+ * Demande à la coque de rejouer l'entrée de l'écran, comme après un
+ * changement de page, alors que l'adresse ne change pas. Exemple : après une
+ * décision, l'écran Décision devient « C'est noté ». La démo appelait
+ * afficher({ navigation: true }) dans ce cas.
+ */
+export function reafficher() {
+  etat.reaffichage++
+}
 
 /**
  * Fait lire une phrase par les lecteurs d'écran (zone aria-live de la coque).
