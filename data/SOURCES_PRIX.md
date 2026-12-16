@@ -10,9 +10,12 @@ ticket #4 (`data/FORMAT_DONNEES.md`, branche `feat/format-fournisseurs`).
 
 1. **Aucun fournisseur ne publie un historique de prix complet.** Les prix sont négociés
    client par client et se consultent avec un compte professionnel.
-2. **Une seule source publique donne un historique mensuel : les promotions
-   boulangerie-pâtisserie de Transgourmet.** Elles sont archivées sur Yumpu depuis au
-   moins octobre 2021, avec des prix nets HT.
+2. **Une seule source publique donne des prix datés sur plusieurs années : les
+   promotions boulangerie-pâtisserie de Transgourmet.** Elles paraissent chaque mois et
+   sont archivées sur Yumpu depuis au moins octobre 2021, avec des prix nets HT. Mais
+   l'historique vérifié reste **partiel** : 5 éditions isolées entre 2021 et 2024, et
+   9 éditions en 2026. 2025 n'a pas été vérifié. Ce sont aussi des **prix promo**,
+   pas des prix habituels.
 3. **Le beurre est souvent vendu « au cours ».** Chez Transgourmet, les beurres en cube
    et de tourage n'ont pas de prix fixe dans le catalogue : leur prix suit la cotation du
    marché. Pour le beurre, la référence est donc la cotation du RNM (FranceAgriMer), pas
@@ -28,7 +31,7 @@ ticket #4 (`data/FORMAT_DONNEES.md`, branche `feat/format-fournisseurs`).
 
 | Fournisseur | Type | Source possible | Période | Produits | Accès | Verdict |
 |---|---|---|---|---|---|---|
-| Transgourmet | Généraliste | Promos « Boulangerie-Pâtisserie » mensuelles (Yumpu, profil `transgourmet.france`) | Oct. 2021 → déc. 2026, avec des trous (voir note 1) | Crème 35 % et farines spéciales (prix confirmés). Sucre et ovoproduits présents, prix non confirmés. Beurre « au cours » | Libre | **Retenu** : seule source réelle mensuelle |
+| Transgourmet | Généraliste | Promos « Boulangerie-Pâtisserie » mensuelles (Yumpu, profil `transgourmet.france`) | Oct. 2021 → déc. 2026, avec des trous (voir note 1) | Crème 35 % et farines spéciales (prix confirmés). Sucre et ovoproduits présents, prix non confirmés. Beurre « au cours » | Libre | **Retenu** : seule source réelle datée sur plusieurs années (prix promo, historique partiel) |
 | Metro | Généraliste | Catalogue « Boulangers Pâtissiers » (promocatalogues.fr) | Édition en cours, valable jusqu'au 31/12 | Toute la gamme boulangerie, 148 pages | Libre, mais en images : il faut lire les prix à la main ou par OCR | **Retenu**, à confirmer : prix lisibles ? archives ? |
 | Promocash | Généraliste | Offres promotionnelles une par une (promocatalogues.fr) | Éditions récentes seulement | Farine T55 trouvée (voir note 2) | Libre pour consulter, carte pro pour acheter | Possible, en complément |
 | Pomona (EpiSaveurs, PassionFroid) | Généraliste | Fiches produits publiques, sans prix | — | — | Compte client | Écarté : aucun prix public |
@@ -95,7 +98,7 @@ et on complète les autres par la méthode décrite ensuite.
 
 | # | Fournisseur | Pourquoi |
 |---|---|---|
-| 1 | Transgourmet | Historique réel mensuel depuis 2021 |
+| 1 | Transgourmet | Prix réels datés depuis 2021 (promos, historique partiel : voir note 1) |
 | 2 | Metro | Catalogue boulangerie public, leader du cash & carry |
 | 3 | Promocash | Catalogues promo publics, cash & carry concurrent de Metro |
 | 4 | Back Europ | Spécialiste boulangerie national, cité par les CMO |
@@ -115,6 +118,8 @@ Le ticket accepte une simulation si la méthode est expliquée. On propose :
    FranceAgriMer Info'Sucre pour le sucre).
 2. **Niveau de chaque fournisseur** : le caler sur les prix réels observés (promos
    Transgourmet, catalogue Metro, factures de test des CMO, factures du boulanger).
+   Les prix promo sont marqués `type_prix = promo` (format étendu, #29) : on ne les
+   prend pas comme niveau habituel sans le signaler, car ils le sous-estiment.
 3. **Prix simulé** = niveau du fournisseur × évolution du marché, plus un petit écart
    aléatoire documenté.
 4. **Marquage** : chaque ligne de `releves_prix` garde son `source_type`.
@@ -122,9 +127,13 @@ Le ticket accepte une simulation si la méthode est expliquée. On propose :
 
 ## Prochaines étapes
 
-- [ ] Lister toutes les promos BP Transgourmet 2023-2025 sur Yumpu et extraire les prix
-      (crème, sucre, farines, ovoproduits) au format `releves_prix`.
-- [ ] Vérifier si les prix du catalogue Metro Boulangers Pâtissiers sont lisibles.
+- [ ] Relever les prix de la promo Transgourmet de décembre 2026 et du catalogue Metro
+      Boulangers Pâtissiers (valable jusqu'au 31/12) : c'est le seul mois commun, il sert
+      aux scénarios meilleur / pire / moyen (#28). Vérifier d'abord que les prix Metro
+      sont lisibles.
+- [ ] Les éditions Transgourmet 2023-2025 ne sont pas nécessaires d'ici vendredi : la
+      méthode ci-dessus fonctionne avec quelques points. À reprendre après le rendu,
+      si besoin.
 - [ ] Télécharger l'historique RNM (beurre, œufs, œuf liquide, crème) et vérifier s'il remonte
       à 2023.
 - [ ] Récupérer la série INSEE `011814700` (farine) via l'API BDM.
