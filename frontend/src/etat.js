@@ -66,6 +66,9 @@ export const etat = reactive({
   pied: null, // plateau d'action en bas de l'écran (Décision, Valider) : { court: vrai/faux }, ou null
   mobile: window.innerWidth < 900, // vrai sur téléphone (moins de 900 px), mis à jour par la coque
   annonce: '', // phrase lue par les lecteurs d'écran (zone « live »)
+  origineRetour: '#/', // Décision : écran où revient le bouton Retour
+  heroAnimeFait: false, // Aujourd'hui : vrai une fois le compteur « à gagner » animé
+  dernierHeroMontant: null, // Aujourd'hui : montant affiché la dernière fois (le compteur repart de lui)
   fichiersDeposes: null, // fichiers glissés sur la barre latérale, à reprendre par le Scanner
   scan: scanDeDepart(), // écran Scanner
 })
@@ -82,6 +85,34 @@ export function annoncer(message) {
   }, 30)
 }
 
+// Mode démo : la « base de données » de la démo, modifiée par les actions
+// (décider, valider...). Comme dans la démo des CMO, l'écran affiche toujours
+// une copie (etat.donnees), jamais cet objet lui-même.
+let demoData = null
+
+/** Renvoie les données de démo modifiables (utilisé par actions.js). */
+export function donneesDemo() {
+  return demoData
+}
+
+/** Après une action en mode démo : l'écran reçoit une copie à jour des données. */
+export function publierDemo() {
+  etat.donnees = cloner(demoData)
+  etat.majA = new Date()
+}
+
+/**
+ * Recalcule le montant « à gagner » de la semaine après une décision en mode
+ * démo : la somme de ce qui reste à gagner sur les alertes encore ouvertes.
+ * Repris de demoRecalculerSemaine() de la démo.
+ */
+export function demoRecalculerSemaine() {
+  if (!demoData) return
+  const aGagner = (demoData.a_decider || []).reduce((total, a) => total + (Number(a.a_gagner) || 0), 0)
+  demoData.semaine = demoData.semaine || { hausse_mensuelle: 0, a_gagner: 0, produits: [] }
+  demoData.semaine.a_gagner = aGagner
+}
+
 /**
  * Charge les données à afficher.
  * Pour l'instant, seulement le mode démo : les données fictives des CMO.
@@ -89,10 +120,10 @@ export function annoncer(message) {
  */
 export function charger() {
   if (MODE_DEMO) {
-    etat.donnees = cloner(DONNEES_DEMO)
+    if (!demoData) demoData = cloner(DONNEES_DEMO)
+    publierDemo()
     etat.erreur = null
     etat.acces = false
-    etat.majA = new Date()
   }
 }
 
@@ -102,7 +133,8 @@ export function charger() {
  * corrections, envois).
  */
 export function demoReinitialiser() {
-  etat.donnees = cloner(DONNEES_DEMO)
+  demoData = cloner(DONNEES_DEMO)
+  etat.donnees = cloner(demoData)
   etat.validations = {}
   etat.corrections = {}
   etat.dates = {}

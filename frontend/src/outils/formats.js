@@ -69,3 +69,30 @@ export function estSuspect(v) {
 }
 /** Vrai sur téléphone : même seuil que la démo, moins de 900 px de large. */
 export function estMobile() { return window.innerWidth < 900; }
+
+/**
+ * Sous-titre d'une alerte dans les listes. Repris de sousTitreAlerte() de la démo :
+ *   - une hausse : « 8,20 → 9,30 €/kg (+13,4 %) » ;
+ *   - sinon, moins cher ailleurs : « Moins cher chez Bocage : 4,48 €/L » ;
+ *   - sinon, le prix seul.
+ */
+export function sousTitreAlerte(a) {
+  var u = unite(a.unite);
+  if (Number(a.variation_pct) > 0 && a.ancien_prix !== null) {
+    return nb(Number(a.ancien_prix).toFixed(2)) + ' → ' + nb(Number(a.nouveau_prix).toFixed(2)) + '\u00A0€/' + u + ' (' + signe(a.variation_pct) + ')';
+  }
+  if (a.fournisseur_moins_cher) {
+    return 'Moins cher chez ' + court(a.fournisseur_moins_cher) + ' : ' + nb(Number(a.prix_moins_cher).toFixed(2)) + '\u00A0€/' + u;
+  }
+  return nb(Number(a.nouveau_prix).toFixed(2)) + '\u00A0€/' + u;
+}
+
+/**
+ * Fait défiler la page jusqu'à un élément, en douceur sauf si l'utilisateur
+ * a demandé moins d'animations. Repris de defiler() de la démo.
+ */
+export function defiler(cible, bloc) {
+  if (!cible) return;
+  var reduit = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  cible.scrollIntoView({ behavior: reduit ? 'auto' : 'smooth', block: bloc || 'start' });
+}
