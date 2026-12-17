@@ -11,16 +11,18 @@ techniques. Il ne remplace pas l'avis d'un juriste.*
   personnelles** : le nom d'un artisan en entreprise individuelle, d'un commercial ou
   d'un livreur. **Le RGPD s'applique donc.**
 - Les écrans, le serveur et la base sont **hébergés en Europe** (Francfort pour Render,
-  région Europe pour Supabase). Ces deux prestataires sont des **sociétés américaines** :
+  Paris pour Supabase). Ces deux prestataires sont des **sociétés américaines** :
   leurs contrats autorisent des transferts hors de l'Union (support, sous-traitants), et
   le Cloud Act s'applique (voir plus bas).
-- Le document est envoyé à une **IA pour être lu**. Le fournisseur d'IA n'est pas encore
-  choisi (comparatif en cours, #23). Ce choix décide où partent les données et ce que le
-  fournisseur en fait.
+- Le document est envoyé à une **IA pour être lu** : **Gemini, de Google**, choisi après
+  le comparatif (#23). Le document part alors **aux États-Unis**. **Réserve importante** :
+  la démo utilise l'offre gratuite de Gemini, que les conditions de Google interdisent
+  pour des utilisateurs européens. Avant toute mise en service réelle, il faut passer à
+  une offre payante (section 3).
 - **La photo ou le PDF est effacé dès la validation**, au plus tard après 8 jours. Seuls
   les prix extraits sont gardés.
-- **Le boulanger garde la main** : rien n'est enregistré sans sa validation, et rien
-  n'est envoyé à un fournisseur à sa place.
+- **Le boulanger garde la main** : aucun prix n'est enregistré sans sa validation, et
+  rien n'est envoyé à un fournisseur à sa place.
 
 ## 1. Les données traitées
 
@@ -42,9 +44,9 @@ Mercuriale ne traite **ni données bancaires, ni données sensibles** au sens du
 flowchart LR
     B["Boulanger<br/>(téléphone ou PC)"] -->|photo ou PDF| A["Écrans Vue.js<br/>Render, Francfort"]
     A --> S["Serveur FastAPI<br/>Render, Francfort"]
-    S -->|"document à lire"| IA["Fournisseur d'IA<br/>(choix en cours, #23)"]
+    S -->|"document à lire"| IA["Gemini (Google)<br/>États-Unis"]
     IA -->|"lignes lues (JSON)"| S
-    S -->|"fichier, stockage privé"| DB[("Supabase<br/>région Europe")]
+    S -->|"fichier, stockage privé"| DB[("Supabase<br/>Paris")]
     S -->|"lignes à valider"| A
     A -->|"le boulanger corrige et valide"| S
     S -->|"prix validés, alertes"| DB
@@ -53,9 +55,9 @@ flowchart LR
 
 1. Le boulanger envoie une photo ou un PDF par le bouton **Facture** ou **Devis**.
 2. Le serveur range le fichier dans un **espace de stockage privé** de Supabase.
-3. Le serveur envoie le document au **fournisseur d'IA**, qui renvoie les lignes lues.
-   C'est la seule étape où le document sort de l'infrastructure européenne, selon le
-   fournisseur retenu.
+3. Le serveur envoie le document à **Gemini**, qui renvoie les lignes lues. C'est la
+   seule étape où le document sort de l'infrastructure européenne : il est traité aux
+   États-Unis.
 4. Le boulanger **vérifie, corrige et valide** les lignes.
 5. Les prix validés sont enregistrés. **Le fichier d'origine est effacé.**
 6. Les calculs (prix au kilo, hausses, comparaisons) sont faits **par le code, sur notre
@@ -69,16 +71,37 @@ Les écrans ne parlent **jamais directement** à la base : seul le serveur y acc
 | Prestataire | Rôle | Société | Lieu de traitement | Accord de traitement (DPA) |
 |---|---|---|---|---|
 | **Render** | héberge les écrans et le serveur | américaine | **Francfort** (région choisie à la création, non modifiable ensuite). Le DPA autorise des transferts hors de l'Union, encadrés par des clauses contractuelles types, et des sous-traitants listés sur render.com/trust | oui ([render.com/dpa](https://render.com/dpa)), en complément des conditions d'utilisation. Certifié Data Privacy Framework UE–États-Unis depuis février 2025. Application à l'offre gratuite : à confirmer |
-| **Supabase** | base de données et stockage des fichiers | américaine | **région choisie à la création du projet** (#22) : la base et ses sauvegardes y sont stockées. Supabase recommande une région précise de l'Union. Journaux, exports et sous-traitants peuvent sortir de cette région | oui ([DPA Supabase](https://supabase.com/legal/customer-resources/data-processing-addendum)), en complément des conditions d'utilisation, avec clauses contractuelles types |
-| **Fournisseur d'IA** | lit les documents | voir ci-dessous | voir ci-dessous | voir ci-dessous |
+| **Supabase** | base de données et stockage des fichiers | américaine | **Paris** (région choisie à la création du projet, #22) : la base et ses sauvegardes y sont stockées. Journaux, exports et sous-traitants peuvent sortir de cette région | oui ([DPA Supabase](https://supabase.com/legal/customer-resources/data-processing-addendum)), en complément des conditions d'utilisation, avec clauses contractuelles types |
+| **Gemini** (Google) | lit les documents | américaine | **États-Unis**, ou tout pays où Google a des installations | oui, sur l'offre payante. Google est certifié Data Privacy Framework UE–États-Unis |
 
-### Le fournisseur d'IA : trois options
+### Le fournisseur d'IA retenu : Gemini, avec une réserve
 
 Mercuriale utilise **sa propre clé d'API** : le boulanger n'en saisit aucune. C'est donc
-Mercuriale qui accepte les conditions et le DPA du fournisseur d'IA retenu.
+Mercuriale qui accepte les conditions et le DPA du fournisseur d'IA.
 
-Résumé des recherches de l'équipe (#23), vérifiées le 17/12/2026. Les citations
-exactes sont dans le ticket #23.
+**Le choix (#23, détails dans `docs/BENCHMARK_IA.md`)** : Gemini (`gemini-3.8-flash`) est
+le seul des trois qui fonctionne aujourd'hui. Sur les documents de test, il a lu
+**tous les prix justes** (24 lignes sur 24). Groq n'a plus de modèle capable de lire une
+image, et Mistral exige une carte bancaire avant tout essai.
+
+**La réserve** : la démo utilise l'**offre gratuite** de Gemini. Or les conditions de
+Google l'interdisent pour une application proposée à des utilisateurs européens :
+« You may use only Paid Services when making API Clients available to users in the
+European Economic Area ». Pour la démo, on limite le risque :
+- **seuls des documents fictifs** sont envoyés : aucune donnée personnelle réelle ;
+- la réserve est **écrite ici et doit figurer dans le rendu**, sans présenter Gemini
+  gratuit comme une solution conforme.
+
+**Avant toute mise en service réelle**, il faut passer à une offre payante :
+- **Gemini payant** : lecture déjà mesurée, conforme aux conditions, sans limite de
+  20 requêtes par jour, et Google n'entraîne pas ses modèles sur les données. Les
+  documents partent toujours aux États-Unis ;
+- **ou Mistral payant** : société française, traitement en Europe, à condition de
+  désactiver l'entraînement. Sa qualité de lecture reste à mesurer.
+
+L'architecture du code permet de changer de fournisseur par un simple réglage.
+
+Comparaison des trois options, vérifiée le 17/12/2026 (citations dans le ticket #23) :
 
 | | Gemini (Google) | Groq | Mistral |
 |---|---|---|---|
@@ -88,17 +111,7 @@ exactes sont dans le ticket #23.
 | Entraînement sur nos données | non sur l'offre payante | **non** (contrat GroqCloud) | **oui par défaut** sur le gratuit (« we may use your data (input and output) to train our artificial intelligence models »), **désactivable** dans les réglages |
 | Conservation | journaux « for a limited period of time » contre les abus, sans durée précise | rien par défaut, jusqu'à 30 jours pour enquêter sur un abus | **non confirmée** |
 | Transfert hors UE | oui. Google est certifié Data Privacy Framework | oui. D'après une source non officielle, pas de certification Data Privacy Framework : les transferts reposent sur des clauses contractuelles types | non, avec le point d'accès européen |
-
-**Ce que ça implique :**
-- **Gemini gratuit ne convient pas** pour des boulangers en France. Gemini reste possible
-  en offre payante, ce qui contredit l'objectif « gratuit à l'usage ».
-- **Mistral est le plus simple côté RGPD** (société et traitement en Europe), à condition
-  de **désactiver l'entraînement** et d'utiliser le point d'accès européen.
-- **Groq** n'entraîne pas sur les données, mais les traite aux États-Unis.
-- Le choix final doit aussi tenir compte de la **qualité de lecture** des factures,
-  mesurée par le comparatif (#23).
-- Pour le comparatif lui-même, on n'utilise que les **documents fictifs** : aucune
-  donnée personnelle n'est envoyée aux offres gratuites.
+| Résultat du comparatif (#23) | **24 prix justes sur 24**, 43 s par document, 20 requêtes par jour en gratuit | non testable : plus de modèle qui lit les images | non testable : carte bancaire exigée |
 
 ## 4. Le Cloud Act
 
@@ -187,7 +200,7 @@ Deux obligations s'appliquent quand même :
 Les garanties prévues :
 - l'IA **lit et rédige**, mais **ne calcule jamais** : tous les chiffres viennent du code,
   qui vérifie aussi ceux du texte rédigé ;
-- le boulanger **valide** chaque document avant tout enregistrement ;
+- le boulanger **valide** chaque document : aucun prix n'est enregistré avant ;
 - **rien n'est envoyé** aux fournisseurs : le message de négociation est un brouillon
   que le boulanger envoie lui-même.
 
@@ -195,8 +208,8 @@ Les garanties prévues :
 
 | Action | Qui | Quand |
 |---|---|---|
-| Choisir le fournisseur d'IA, puis compléter la section 3 | comparatif #23 | jeudi |
-| Créer le projet Supabase en région Europe et noter la ville | #22 | jeudi |
+| Écrire dans le rendu que la démo utilise Gemini gratuit, non conforme pour l'Europe, avec des documents fictifs | CMO | vendredi |
+| Choisir l'offre payante (Gemini ou Mistral) et mesurer la lecture de Mistral | CMO, avec l'équipe | avant la mise en service réelle |
 | Accepter les DPA de Render, de Supabase et du fournisseur d'IA retenu | Aïssatou / Melvyn | avant la mise en service réelle |
 | Si Mistral : désactiver l'entraînement et utiliser le point d'accès européen | Melvyn | à la configuration |
 | Afficher dans l'application que la lecture est faite par une IA, et marquer le brouillon de négociation « rédigé par une IA » | écrans (#21) | jeudi |
@@ -213,7 +226,7 @@ D'après l'article 13 du RGPD, à vérifier sur le texte officiel
 - l'identité et le contact du responsable de traitement ;
 - les finalités (lire les factures et les devis, comparer les prix, alerter) et la base
   légale (le contrat avec le boulanger) ;
-- les destinataires : Render, Supabase et le fournisseur d'IA ;
+- les destinataires : Render, Supabase et Google (Gemini) ;
 - les transferts hors de l'Union et leurs garanties (clauses contractuelles types,
   Data Privacy Framework) ;
 - les durées de conservation (section 5) ;
@@ -249,3 +262,4 @@ D'après l'article 13 du RGPD, à vérifier sur le texte officiel
 - Commission européenne, cadre de l'AI Act :
   <https://digital-strategy.ec.europa.eu/en/policies/regulatory-framework-ai>
 - Recherches détaillées sur Gemini, Groq et Mistral : ticket #23 du dépôt.
+- Comparatif des modèles : `docs/BENCHMARK_IA.md` (#23).
