@@ -7,6 +7,8 @@ la lecture des documents, les calculs et les alertes.
 Ticket #8 : ajoute la règle CORS, qui autorise les écrans Vue.js (servis à une
 autre adresse que l'API) à appeler ce serveur.
 
+Ticket #31 : ajoute les routes des alertes et des décisions (routes_alertes.py).
+
 Lancer le serveur (depuis le dossier backend/) :
     uvicorn main:app --reload --port 8000
 """
@@ -15,6 +17,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from config import ORIGINES_AUTORISEES
+from routes_alertes import router as routes_alertes
 
 # Choix : un titre et une description explicites. FastAPI les affiche dans la
 # documentation automatique (/docs), que le ticket #6 demande de rendre visible.
@@ -42,6 +45,9 @@ app.add_middleware(
     allow_headers=["Content-Type"],
     allow_credentials=False,
 )
+
+# GET /alertes et POST /decisions (#31)
+app.include_router(routes_alertes)
 
 
 @app.get("/health")
