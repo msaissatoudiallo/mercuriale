@@ -10,16 +10,23 @@ Lancer (depuis le dossier backend/) : python -m unittest discover tests
 
 import json
 import unittest
+from datetime import datetime, timezone
+from unittest import mock
+
+import httpx2 as httpx  # même module que base_donnees.py et test_alertes.py
 
 from fastapi.testclient import TestClient
 
+import alertes
 import documents
 from agents.agent_lecture import AgentLecture
 from main import app
 from routes_alertes import base_ou_503
 from routes_documents import client_ia_ou_none
 from test_agent_lecture import REPONSE_LEDUC, FauxClient, photo
-from test_alertes import fausse_base
+from agents.agent_redaction import AgentRedaction
+from test_alertes import FACTURE, creer, fausse_base
+from test_alertes import FauxClient as FauxRedacteur
 
 # L'historique : le beurre payé 8,20 €/kg chez Leduc le 09/11 (comme dans la démo
 # des CMO). La facture F-2026-1240 le passe à 9,30 €/kg : une hausse à signaler.
@@ -185,6 +192,108 @@ class TestLectureSaturee(unittest.TestCase):
         fiche = self.lire(ClientSature(3, reponse()))
         self.assertEqual(fiche["etat"], "erreur")
         self.assertIn("indisponible", fiche["message"])
+
+
+class TestRelectureAissatou(unittest.TestCase):
+    """Les 3 corrections demandées par Aïssatou dans la relecture de la PR #57."""
+
+    # Des textes corrects pour l'alerte du beurre (mêmes chiffres que la facture)
+    TEXTES_IA = {"id": 1, "alerte": "Beurre : 8,20 → 9,30 €/kg, +13,4 %", "doutes": "Même qualité ?",
+                 "message_negociation": "Bonjour, votre prix passe de 8,20 €/kg à 9,30 €/kg. Un geste ? "
+                                        "Cordialement, Fournil Test"}
+
+    # ---------- 1. Le boulanger n'attend pas l'IA ----------
+
+    def test_validation_cree_les_alertes_sans_ia(self):
+        """Valider crée l'alerte avec les textes modèles : l'IA n'est pas appelée avant la réponse."""
+        supabase, base = fausse_base(lignes_facture=list(HISTORIQUE))
+        document = documents.enregistrer_envoi(base, "facture", "photo.jpeg", None)
+        documents.lire_document(base, document["id"], photo(), AgentLecture(FauxClient(reponse())))
+        resultat, facture = documents.valider_document(base, document["id"], "valider")
+        self.assertEqual(resultat["nb_alertes"], 1)
+        self.assertFalse(supabase.tables["alertes"][0]["redaction_ia_conservee"])
+        self.assertEqual(facture["id"], document["id"])  # pour la rédaction en arrière-plan
+
+    def test_redaction_en_arriere_plan_remplace_les_modeles(self):
+        """L'IA rédige ensuite : ses textes, vérifiés, remplacent les textes modèles."""
+        supabase, base, _ = creer()  # alertes créées avec les textes modèles
+        boulangerie = supabase.tables["boulangeries"][0]
+        nombre = alertes.rediger_alertes(base, boulangerie, FACTURE, AgentRedaction(FauxRedacteur([self.TEXTES_IA])))
+        beurre = supabase.tables["alertes"][0]
+        self.assertEqual(nombre, 1)
+        self.assertEqual(beurre["doutes"], "Même qualité ?")
+        self.assertTrue(beurre["redaction_ia_conservee"])
+
+    def test_redaction_en_panne_garde_les_modeles(self):
+        """IA ou base en panne en arrière-plan : aucune erreur, les textes modèles restent."""
+        supabase, base, _ = creer()
+        boulangerie = supabase.tables["boulangeries"][0]
+        avant = [dict(a) for a in supabase.tables["alertes"]]
+        self.assertEqual(alertes.rediger_alertes(base, boulangerie, FACTURE,
+                                                 AgentRedaction(FauxRedacteur(RuntimeError("IA saturée")))), 0)
+        supabase.en_panne = True
+        self.assertEqual(alertes.rediger_alertes(base, boulangerie, FACTURE,
+                                                 AgentRedaction(FauxRedacteur([self.TEXTES_IA]))), 0)
+        self.assertEqual(supabase.tables["alertes"], avant)
+
+    # ---------- 2. Rien ne se perd si la base coupe ----------
+
+    def test_coupure_puis_revalidation(self):
+        """La base coupe avant les alertes : le document reste à valider, revalider ne double rien."""
+        supabase, base = fausse_base(lignes_facture=list(HISTORIQUE))
+        document = documents.enregistrer_envoi(base, "facture", "photo.jpeg", None)
+        documents.lire_document(base, document["id"], photo(), AgentLecture(FauxClient(reponse())))
+
+        def coupure_sur_les_alertes():
+            """Les prix passent ; la base coupe au moment d'enregistrer les alertes."""
+            if not supabase.tables.get("alertes") and any(l.get("document_id") == document["id"]
+                                                          for l in supabase.tables["lignes_facture"]):
+                raise httpx.ConnectError("coupure")
+        supabase.avant_ajout = coupure_sur_les_alertes
+        with self.assertRaises(documents.ErreurBase):
+            documents.valider_document(base, document["id"], "valider")
+        self.assertEqual(supabase.tables["documents"][-1]["statut"], "en_attente")  # pas « validee »
+
+        supabase.avant_ajout = None  # la base revient : le boulanger revalide
+        resultat, _ = documents.valider_document(base, document["id"], "valider")
+        nouvelles = [l for l in supabase.tables["lignes_facture"] if l.get("document_id") == document["id"]]
+        self.assertEqual((resultat["statut"], resultat["nb_alertes"]), ("validee", 1))
+        self.assertEqual(len(nouvelles), 2)  # beurre et levure, une seule fois
+        self.assertEqual(len(supabase.tables["alertes"]), 1)
+
+    # ---------- 3. Lecture interrompue ----------
+
+    def test_redemarrage_passe_les_lectures_en_erreur(self):
+        """Au démarrage, une lecture perdue devient « erreur » ; une lecture qui finit la remplace."""
+        supabase, base = fausse_base(lignes_facture=list(HISTORIQUE))
+        perdu = documents.enregistrer_envoi(base, "facture", "photo.jpeg", None)
+        self.assertEqual(documents.marquer_lectures_interrompues(base), 1)
+        fiche = documents.fiche_document(base.lire("documents", id=f"eq.{perdu['id']}")[0])
+        self.assertEqual((fiche["etat"], fiche["message"]), ("erreur", documents.MESSAGE_INTERROMPUE))
+        # La lecture se termine malgré tout : son résultat remplace l'erreur
+        documents.lire_document(base, perdu["id"], photo(), AgentLecture(FauxClient(reponse())))
+        self.assertEqual(documents.fiche_document(base.lire("documents", id=f"eq.{perdu['id']}")[0])["etat"],
+                         "a_valider")
+
+    def test_serveur_demarre_sans_base(self):
+        """Base injoignable au démarrage : le serveur démarre quand même.
+
+        Choix : on remplace obtenir_base par une base en panne. Sans cela, le
+        test lirait la vraie base Supabase si le .env contient ses clés.
+        """
+        en_panne = mock.patch("main.obtenir_base", side_effect=documents.ErreurBase("base injoignable"))
+        with en_panne as obtenir, TestClient(app) as web:  # « with » lance le démarrage (lifespan)
+            self.assertEqual(web.get("/health").status_code, 200)
+        obtenir.assert_called_once()  # le contrôle des lectures a bien été tenté
+
+    def test_lecture_de_plus_de_10_minutes(self):
+        """Filet de secours : « lecture » depuis plus de 10 minutes s'affiche en erreur."""
+        document = {"id": 1, "statut": "en_attente", "lignes_lues": None, "type_document": "facture",
+                    "created_at": "2026-12-17T18:00:00+00:00"}
+        a_9_min = datetime(2026, 12, 17, 18, 9, tzinfo=timezone.utc)
+        a_11_min = datetime(2026, 12, 17, 18, 11, tzinfo=timezone.utc)
+        self.assertEqual(documents.fiche_document(document, a_9_min)["etat"], "lecture")
+        self.assertEqual(documents.fiche_document(document, a_11_min)["etat"], "erreur")
 
 
 if __name__ == "__main__":
