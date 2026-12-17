@@ -2,7 +2,8 @@
   Point d'entrée du front Mercuriale.
 
   Vite charge ce fichier depuis index.html. Il crée l'application Vue à
-  partir du composant racine App.vue et l'affiche dans la balise <div id="app">.
+  partir du composant racine App.vue (la coque), lui ajoute le routeur qui
+  choisit l'écran, et l'affiche dans la balise <div id="app">.
 */
 
 import { createApp } from 'vue'
@@ -28,5 +29,7 @@ import '@fontsource/dm-mono/500.css'
 // fois, pour s'appliquer à toute l'application avant le premier écran.
 import './style.css'
 import App from './App.vue'
+// Le routeur choisit l'écran à afficher selon l'adresse (#/, #/prix...) : voir routeur.js
+import { routeur } from './routeur.js'
 
-createApp(App).mount('#app')
+createApp(App).use(routeur).mount('#app')
