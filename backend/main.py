@@ -9,18 +9,49 @@ autre adresse que l'API) à appeler ce serveur.
 
 Ticket #31 : ajoute les routes des alertes et des décisions (routes_alertes.py).
 
-Ticket #19 : ajoute l'import des documents, facture ou devis (routes_documents.py).
+Ticket #19 : ajoute l'import des documents, facture ou devis (routes_documents.py),
+et, au démarrage, marque en erreur les lectures interrompues par un redémarrage.
 
 Lancer le serveur (depuis le dossier backend/) :
     uvicorn main:app --reload --port 8000
 """
 
+import logging
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+import documents
+from base_donnees import obtenir_base
 from config import ORIGINES_AUTORISEES
 from routes_alertes import router as routes_alertes
 from routes_documents import router as routes_documents
+
+journal = logging.getLogger("mercuriale")
+
+
+@asynccontextmanager
+async def demarrage(application: FastAPI):
+    """Au démarrage du serveur : les lectures en cours ont été perdues (#19).
+
+    Pourquoi (relecture d'Aïssatou, PR #57) : une lecture tourne dans le
+    serveur, en arrière-plan. Après un redémarrage (nouveau déploiement sur
+    Render, plantage), elle a disparu : on passe ces documents en erreur, pour
+    que le boulanger sache tout de suite qu'il doit les renvoyer.
+
+    Choix : le serveur démarre quoi qu'il arrive. Si la base n'est pas réglée
+    ou ne répond pas, on le note dans le journal et on continue : le filet de
+    secours des 10 minutes (documents.fiche_document) prendra le relais.
+    """
+    try:
+        nombre = documents.marquer_lectures_interrompues(obtenir_base())
+        if nombre:
+            journal.warning("%s lecture(s) interrompue(s) passée(s) en erreur.", nombre)
+    except Exception as erreur:  # le serveur doit démarrer même sans base
+        journal.warning("Lectures interrompues non vérifiées (%s).", type(erreur).__name__)
+    yield
+
 
 # Choix : un titre et une description explicites. FastAPI les affiche dans la
 # documentation automatique (/docs), que le ticket #6 demande de rendre visible.
@@ -28,6 +59,7 @@ app = FastAPI(
     title="Mercuriale API",
     description="Surveillance des prix d'achat d'une boulangerie artisanale.",
     version="0.1.0",
+    lifespan=demarrage,
 )
 
 # CORS : par sécurité, un navigateur refuse qu'une page (ici les écrans, sur

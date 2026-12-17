@@ -10,7 +10,7 @@ API en Python avec FastAPI : réception des documents, lecture par l'IA, calculs
 |---|---|
 | `main.py` | L'application FastAPI et la route `GET /health` |
 | `routes_documents.py` | Les routes de l'import des documents (#19) : un tunnel facture et un tunnel devis, le suivi de la lecture, le type, la validation |
-| `documents.py` | Les règles de l'import (#19) : lecture en arrière-plan avec relances si l'IA est saturée, doublons, changement de type sans relecture, validation qui enregistre les prix puis crée les alertes |
+| `documents.py` | Les règles de l'import (#19) : lecture en arrière-plan avec relances si l'IA est saturée, doublons, changement de type sans relecture, validation qui enregistre les prix puis crée les alertes, lectures interrompues par un redémarrage |
 | `routes_alertes.py` | Les routes `GET /alertes` et `POST /decisions` (#31) |
 | `alertes.py` | Les règles des alertes et des décisions (#31). `creer_alertes()` est à appeler après la validation d'une facture (#19) |
 | `base_donnees.py` | Les appels à la base Supabase (#31) : lire, ajouter, modifier |
@@ -95,7 +95,7 @@ Le script affiche ce que l'IA a lu et les prix au kilo **calculés par `calculs.
 | Étape | Route | Ce qui se passe |
 |---|---|---|
 | 1. Envoi | `POST /documents/facture` ou `POST /documents/devis` | La photo ou le PDF est envoyé tel quel (corps de la demande), avec `?fournisseur=` et `?nom_fichier=` facultatifs. Réponse immédiate `202` : `{"id", "etat": "lecture"}` |
-| 2. Lecture | (en arrière-plan) | L'agent de lecture (#18) lit le document. Si l'IA est saturée (503), nouvel essai après 30 s puis 2 min. Le fichier n'est gardé qu'en mémoire, jamais enregistré |
+| 2. Lecture | (en arrière-plan) | L'agent de lecture (#18) lit le document. Si l'IA est saturée (503), modèle de secours, puis nouvel essai après 30 s et 2 min. Le fichier n'est gardé qu'en mémoire, jamais enregistré. Si le serveur redémarre pendant la lecture, le document passe en `erreur` (« La lecture a été interrompue. Renvoyez le document. »), au démarrage ou après 10 minutes |
 | 3. Suivi | `GET /documents/{id}` | `etat` : `lecture`, `a_valider`, `type_a_confirmer`, `doublon` ou `erreur` |
 | 4. Type | `POST /documents/{id}/type` | Le boulanger confirme l'autre type : calculs refaits, **sans relire** le document |
-| 5. Validation | `POST /documents/{id}/validation` | `{"reponse": "valider" ou "refuser", "corrections": [...], "date_document": ...}`. Seulement ici les prix sont enregistrés, puis les alertes créées (#31, factures seulement) |
+| 5. Validation | `POST /documents/{id}/validation` | `{"reponse": "valider" ou "refuser", "corrections": [...], "date_document": ...}`. Seulement ici les prix sont enregistrés, puis les alertes créées (#31, factures seulement) avec les textes modèles, et le document passe `validee` en dernier : après une coupure, on peut revalider sans rien compter deux fois. Le boulanger n'attend pas l'IA : elle rédige ensuite en arrière-plan, et ses textes vérifiés remplacent les modèles |
