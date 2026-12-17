@@ -61,12 +61,13 @@ Arrêter le serveur : `Ctrl + C`.
 | Variable | Rôle | Valeur par défaut |
 |---|---|---|
 | `FRONTEND_URL` | Adresse(s) des écrans autorisées à appeler l'API (CORS, ticket #8). Plusieurs adresses possibles, séparées par des virgules, sans barre finale. Exemple en ligne : `https://mercuriale.onrender.com` | `http://localhost:5173` |
-
-Si une adresse manque dans `FRONTEND_URL`, le navigateur refuse la réponse du serveur : les écrans affichent alors « Serveur injoignable », alors que `/health` marche quand on l'ouvre directement.
-
 | `IA_FOURNISSEUR` | IA de lecture des documents (#18) : `gemini`, `groq` ou `mistral` | `gemini` (choix du benchmark, #23) |
 | `IA_MODELE` | Modèle de l'IA. Vide : le client garde le sien | vide (`gemini-3.8-flash`) |
 | `GEMINI_API_KEY` | Clé Gemini, **secrète** : uniquement dans le `.env` ou dans les variables de Render | aucune |
+| `SUPABASE_URL` | Adresse du projet Supabase (« Project URL ») : alertes et décisions (#31) | aucune |
+| `SUPABASE_KEY` | Clé **secrète** du serveur (`sb_secret_...`, ou l'ancienne `service_role`) : uniquement dans le `.env` ou dans les variables de Render | aucune |
+
+Si une adresse manque dans `FRONTEND_URL`, le navigateur refuse la réponse du serveur : les écrans affichent alors « Serveur injoignable », alors que `/health` marche quand on l'ouvre directement.
 
 Attention : les conditions de Gemini interdisent le niveau gratuit pour des utilisateurs situés en UE (voir `docs/BENCHMARK_IA.md`).
 
@@ -79,5 +80,3 @@ python essai_lecture.py ../reference/documents-test/photo-facture-01.jpeg factur
 ```
 
 Le script affiche ce que l'IA a lu et les prix au kilo **calculés par `calculs.py`**. Le niveau gratuit de Gemini est limité à environ 20 requêtes par jour (constaté au #23) : un document à la fois.
-
-La clé Supabase sera ajoutée avec le ticket qui en a besoin.
