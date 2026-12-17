@@ -10,7 +10,7 @@
 import { computed } from 'vue'
 import Icone from '../Icone.vue'
 import { FLECHE_HAUT } from '../../outils/icones.js'
-import { court, eur0, moisDe, nb, prixU, signe, unite } from '../../outils/formats.js'
+import { court, ecartEnEuros, eur0, moisDe, nb, prixU, signe, unite } from '../../outils/formats.js'
 
 const props = defineProps({
   // L'alerte affichée
@@ -22,6 +22,13 @@ const props = defineProps({
 const u = computed(() => unite(props.alerte.unite))
 // Une hausse qui coûte quelque chose chaque mois
 const hausse = computed(() => Number(props.alerte.variation_pct) > 0 && Number(props.alerte.impact_mensuel) > 0)
+// Le prix monte ou baisse, même si l'on ne sait pas encore ce que ça pèse par mois (#49)
+const variation = computed(() => Number(props.alerte.variation_pct) || 0)
+// L'écart en euros, à côté du % : « · +1,10 €/kg »
+const enEuros = computed(() => {
+  const e = ecartEnEuros(props.alerte)
+  return e ? ' · ' + e : ''
+})
 // Un autre fournisseur vend moins cher
 const ailleurs = computed(() => !!props.alerte.fournisseur_moins_cher && Number(props.alerte.ecart_pct) > 0)
 </script>
@@ -31,10 +38,11 @@ const ailleurs = computed(() => !!props.alerte.fournisseur_moins_cher && Number(
     <div style="display: flex; flex-direction: column; gap: 4px">
       <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px">
         <p class="prix-geant">{{ nb(Number(alerte.nouveau_prix).toFixed(2)) + '\u00A0€' }}<small>/{{ u }}</small></p>
-        <span v-if="hausse" class="pastille hausse" style="font-size: 15px; padding: 6px 12px"><Icone :d="FLECHE_HAUT" :taille="15" couleur="#B51B4C" :epaisseur="2.6" />+{{ nb(alerte.variation_pct) + '\u00A0%' }}</span>
+        <span v-if="variation > 0" class="pastille hausse" style="font-size: 15px; padding: 6px 12px"><Icone :d="FLECHE_HAUT" :taille="15" couleur="#B51B4C" :epaisseur="2.6" />+{{ nb(alerte.variation_pct) + '\u00A0%' + enEuros }}</span>
+        <span v-else-if="variation < 0" class="pastille baisse">{{ signe(variation) + enEuros }}</span>
         <span v-else class="pastille neutre">Prix stable</span>
       </div>
-      <span v-if="hausse" class="rang-sous">{{ nb(Number(alerte.ancien_prix).toFixed(2)) + '\u00A0€/' + u + ' ' + moisDe(alerte.date_ancien_prix) }}</span>
+      <span v-if="variation !== 0 && alerte.ancien_prix !== null && alerte.ancien_prix !== undefined" class="rang-sous">{{ nb(Number(alerte.ancien_prix).toFixed(2)) + '\u00A0€/' + u + ' ' + moisDe(alerte.date_ancien_prix) }}</span>
     </div>
 
     <!-- Ce que coûte la hausse sur les achats du mois -->

@@ -7,9 +7,9 @@
     - « C'est envoyé » : reçu, Mercuriale le lit (en cours) ;
     - « C'est lu » : lu, à vous de valider (bouton « Vérifier la lecture ») ;
     - « C'est traité » : lu, puis validé ou refusé depuis ;
-    - « Pas le bon type » (nouveau) : envoyé comme facture alors que c'est
-      un devis, ou l'inverse ; rien n'est enregistré, on propose de le
-      renvoyer dans le bon tunnel (décision du call CMO : deux entrées).
+    - « Plutôt un devis ? » (nouveau, #49) : envoyé comme facture alors que
+      l'IA lit un devis, ou l'inverse, ou l'IA n'est pas sûre. On ne rejette
+      pas : le boulanger confirme en un clic, sans renvoyer le document.
   « anime » : le résultat vient d'arriver, seules les étapes qui changent
   se posent (classes n-... du CSS de la démo).
 -->
@@ -17,7 +17,7 @@
 <script setup>
 import { computed } from 'vue'
 import Icone from '../Icone.vue'
-import { autreDocument, renvoyerAutreType } from '../../actions.js'
+import { autreDocument, confirmerType } from '../../actions.js'
 import { etat } from '../../etat.js'
 import { estSuspect, libelleTypeDoc } from '../../outils/formats.js'
 import { ICONE_BOUCLIER, ICONE_FERMER, ICONE_INFO, ICONE_OK, ICONE_PHOTO } from '../../outils/icones.js'
@@ -36,11 +36,21 @@ const situation = computed(() => {
   return r.value.genre
 })
 
+// Type à confirmer : « un devis », « une facture », et les phrases qui vont avec
+const UN = { facture: 'une facture', devis: 'un devis' }
+const typeLu = computed(() => (r.value && r.value.typeLu) || null)
+const titreType = computed(() => (typeLu.value ? 'Plutôt ' + UN[typeLu.value] + '\u00A0?' : 'Facture ou devis\u00A0?'))
+const messageType = computed(() =>
+  typeLu.value
+    ? 'Vous avez choisi « ' + (s.value.type === 'devis' ? 'Devis' : 'Facture') + ' », mais ce document ressemble à ' + UN[typeLu.value] + ". Rien n'est encore enregistré."
+    : "Mercuriale n'est pas sûre du type de ce document. Rien n'est encore enregistré.",
+)
+
 // Tuiles de couleur du titre (mêmes que la démo)
 const VERT = { fond: 'var(--pistache-vif)', dessin: ICONE_OK, couleur: '#141418', trait: 2.6 }
 const GRIS = { fond: 'var(--surface-alt)', dessin: ICONE_INFO, couleur: '#141418', trait: 2 }
-const tuile = computed(() => (situation.value === 'mauvais-type' ? GRIS : VERT))
-const titre = computed(() => ({ 'en-cours': "C'est envoyé.", 'a-valider': "C'est lu.", traite: "C'est lu.", 'mauvais-type': 'Pas le bon type.' })[situation.value])
+const tuile = computed(() => (situation.value === 'type-a-confirmer' ? GRIS : VERT))
+const titre = computed(() => ({ 'en-cours': "C'est envoyé.", 'a-valider': "C'est lu.", traite: "C'est lu.", 'type-a-confirmer': titreType.value })[situation.value])
 
 /**
  * Résumé du document lu : « Facture Grossiste Leduc, 2 lignes, dont 1 à
@@ -70,10 +80,10 @@ const etapes = computed(() => {
       { classe: 'fait', titre: "Mercuriale l'a lu", detail: resumeDoc(r.value.doc) },
       { classe: 'fait', titre: "C'est traité", detail: "Ce document n'est plus à valider." }]
   }
-  if (situation.value === 'mauvais-type') {
+  if (situation.value === 'type-a-confirmer') {
     return [recu,
       { classe: 'fait', titre: "Mercuriale l'a lu", change: 'point titre' },
-      { classe: 'neutre', titre: 'Pas enregistré', detail: r.value.message, message: true, change: 'point titre detail apres' }]
+      { classe: 'en-cours pose', titre: 'À vous de confirmer', detail: messageType.value, message: true, change: 'point titre detail apres' }]
   }
   return [recu,
     { classe: 'en-cours', titre: 'Mercuriale le lit', detail: 'En cours : quelques secondes, parfois une minute.' },
@@ -123,9 +133,17 @@ const resultat = computed(() => !!r.value && situation.value !== 'traite')
     <a class="btn btn-principal btn-plein" :class="{ vient: anime }" :href="'#/valider/' + r.id" @click="etat.origineRetour = '#/'">Vérifier la lecture</a>
     <button type="button" class="btn btn-plein" @click="autreDocument"><Icone :d="ICONE_PHOTO" :taille="20" couleur="#141418" />Scanner un autre document</button>
   </template>
-  <template v-else-if="situation === 'mauvais-type'">
-    <button type="button" class="btn btn-principal btn-plein" @click="renvoyerAutreType">Renvoyer comme {{ s.type === 'facture' ? 'devis' : 'facture' }}</button>
-    <button type="button" class="btn btn-plein" @click="autreDocument"><Icone :d="ICONE_PHOTO" :taille="20" couleur="#141418" />Scanner un autre document</button>
+  <!-- L'IA propose un type : il est en premier. Pas sûre : les deux au même niveau -->
+  <template v-else-if="situation === 'type-a-confirmer'">
+    <template v-if="typeLu">
+      <button type="button" class="btn btn-principal btn-plein" @click="confirmerType(typeLu)">Oui, c'est {{ UN[typeLu] }}</button>
+      <button type="button" class="btn btn-plein" @click="confirmerType(s.type)">Non, c'est {{ UN[s.type] }}</button>
+    </template>
+    <template v-else>
+      <button type="button" class="btn btn-plein" @click="confirmerType('facture')">C'est une facture</button>
+      <button type="button" class="btn btn-plein" @click="confirmerType('devis')">C'est un devis</button>
+    </template>
+    <button type="button" class="btn-texte btn-plein" @click="autreDocument">Scanner un autre document</button>
   </template>
   <template v-else>
     <button type="button" class="btn btn-principal btn-plein" @click="autreDocument"><Icone :d="ICONE_PHOTO" :taille="20" couleur="#141418" />Scanner un autre document</button>
