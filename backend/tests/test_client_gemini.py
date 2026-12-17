@@ -103,6 +103,17 @@ class TestResolutionImage(unittest.TestCase):
             ClientGemini("x", resolution_image="basse")
         self.assertIn("low, medium, high", str(contexte.exception))
 
+    def test_cause_ecrite_dans_le_journal(self):
+        """Réglage faux : la route répond « pas réglée », mais la vraie cause est dans le journal (remarque de Jane)."""
+        from unittest import mock
+
+        import routes_documents
+        cause = ErreurAgent("IA_RESOLUTION_IMAGE : « basse » inconnu.")
+        with mock.patch.object(routes_documents, "creer_client", side_effect=cause), \
+                self.assertLogs("routes_documents", "WARNING") as journal:
+            self.assertIsNone(routes_documents.client_ia_ou_none())
+        self.assertIn("« basse » inconnu", journal.output[0])
+
 
 if __name__ == "__main__":
     unittest.main()

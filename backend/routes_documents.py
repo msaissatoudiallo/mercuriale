@@ -17,6 +17,7 @@ envoie directement la photo), et non en « formulaire » (multipart). Cela évit
 une dépendance de plus (python-multipart), pour un seul fichier par envoi.
 """
 
+import logging
 from typing import Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
@@ -31,6 +32,8 @@ from agents.choix_client import creer_client
 from base_donnees import BaseDonnees, ErreurBase
 from routes_alertes import base_ou_503
 
+journal = logging.getLogger(__name__)
+
 router = APIRouter(prefix="/documents", tags=["Documents"])
 
 
@@ -42,7 +45,12 @@ def client_ia_ou_none():
     """
     try:
         return creer_client()
-    except ErreurAgent:
+    except ErreurAgent as erreur:
+        # Choix (remarque de Jane, PR #60) : la route ne dit au boulanger que
+        # « pas encore réglée », sans détail technique. La vraie cause (clé
+        # manquante, IA_RESOLUTION_IMAGE mal écrite...) va dans le journal du
+        # serveur (logs de Render), pour qu'on sache quoi corriger.
+        journal.warning("Client d'IA non créé : %s", erreur)
         return None
 
 
