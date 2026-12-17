@@ -50,6 +50,8 @@ Arrêter le serveur : `Ctrl + C`.
 
 | Variable | Rôle | Valeur par défaut |
 |---|---|---|
-| `FRONTEND_URL` | Adresse du front autorisée à appeler l'API | `http://localhost:5173` |
+| `FRONTEND_URL` | Adresse(s) des écrans autorisées à appeler l'API (CORS, ticket #8). Plusieurs adresses possibles, séparées par des virgules, sans barre finale. Exemple en ligne : `https://mercuriale.onrender.com` | `http://localhost:5173` |
+
+Si une adresse manque dans `FRONTEND_URL`, le navigateur refuse la réponse du serveur : les écrans affichent alors « Serveur injoignable », alors que `/health` marche quand on l'ouvre directement.
 
 Les clés (Gemini, Supabase) seront ajoutées avec les tickets qui en ont besoin.
