@@ -132,5 +132,6 @@ class AgentLecture(Agent):
             "type_lu": type_lu,
             "bon_type": bon_type,
             "type_mime": type_mime,
-            "modele": f"{self.client.nom}/{self.client.modele}",
+            # getattr : seul le client Gemini a des modèles de secours (#19)
+            "modele": f"{self.client.nom}/{getattr(self.client, 'modele_utilise', None) or self.client.modele}",
         }

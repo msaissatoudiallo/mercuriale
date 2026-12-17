@@ -17,7 +17,7 @@ Utilisation :
 import importlib
 import os
 
-from config import IA_FOURNISSEUR, IA_MODELE  # charge aussi le .env (load_dotenv)
+from config import IA_FOURNISSEUR, IA_MODELE, IA_MODELES_SECOURS  # charge aussi le .env (load_dotenv)
 
 from .agent import ClientIA, ErreurAgent
 
@@ -87,6 +87,8 @@ def creer_client(fournisseur: str | None = None, modele: str | None = None,
 
     # Choix : on ne passe le modèle que s'il est réglé. Sinon le client garde
     # sa valeur par défaut, écrite par Audrey après le benchmark.
-    if modele:
-        return classe(cle, modele=modele)
-    return classe(cle)
+    reglages = {"modele": modele} if modele else {}
+    # Seul le client Gemini a des modèles de secours (#19)
+    if fournisseur == "gemini" and IA_MODELES_SECOURS is not None:
+        reglages["modeles_secours"] = IA_MODELES_SECOURS
+    return classe(cle, **reglages)
