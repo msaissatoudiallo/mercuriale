@@ -72,6 +72,7 @@ Arrêter le serveur : `Ctrl + C`.
 | `IA_FOURNISSEUR` | IA de lecture des documents (#18) : `gemini`, `groq` ou `mistral` | `gemini` (choix du benchmark, #23) |
 | `IA_MODELE` | Modèle de l'IA. Vide : le client garde le sien | vide (`gemini-3.6-flash`) |
 | `IA_MODELES_SECOURS` | Modèles essayés si le principal est saturé (erreur 503), séparés par des virgules. Vide : aucun secours | absente (`gemini-3.8-flash`) |
+| `IA_RESOLUTION_IMAGE` | Résolution de l'image envoyée à Gemini : `low`, `medium` ou `high`. Moins de détails peut accélérer la lecture, mais un chiffre peut être mal lu | vide (choix de Google) |
 | `GEMINI_API_KEY` | Clé Gemini, **secrète** : uniquement dans le `.env` ou dans les variables de Render | aucune |
 | `SUPABASE_URL` | Adresse du projet Supabase (« Project URL ») : alertes et décisions (#31) | aucune |
 | `SUPABASE_KEY` | Clé **secrète** du serveur (`sb_secret_...`, ou l'ancienne `service_role`) : uniquement dans le `.env` ou dans les variables de Render | aucune |

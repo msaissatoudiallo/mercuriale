@@ -13,9 +13,12 @@ import logging
 from google import genai
 from google.genai import types
 
-from .agent import ClientIA
+from .agent import ClientIA, ErreurAgent
 
 journal = logging.getLogger(__name__)
+
+# Résolutions d'image acceptées par Gemini (doc « Media resolution »)
+RESOLUTIONS = ("low", "medium", "high")
 
 # Codes d'une API saturée (« This model is currently experiencing high demand »)
 CODES_SATURATION = (500, 503)
@@ -25,7 +28,8 @@ class ClientGemini(ClientIA):
     nom = "Gemini"
 
     def __init__(self, cle_api: str, modele: str = "gemini-3.6-flash",
-                 modeles_secours: list[str] | tuple[str, ...] = ("gemini-3.8-flash",)):
+                 modeles_secours: list[str] | tuple[str, ...] = ("gemini-3.8-flash",),
+                 resolution_image: str | None = None):
         """Prépare le client.
 
         Ajout #19 (Melvyn) : modeles_secours, et gemini-3.6-flash en principal.
@@ -36,12 +40,28 @@ class ClientGemini(ClientIA):
         d'arrêt annoncée, et lisent images et PDF. La saturation touche un
         modèle à la fois : si le principal est saturé, on essaie aussitôt le
         suivant. Réglable dans le .env (IA_MODELE, IA_MODELES_SECOURS).
+
+        Ajout (Melvyn, suite du #18) : resolution_image, « low », « medium » ou
+        « high » (IA_RESOLUTION_IMAGE dans le .env). None = choix de Google.
+        Moins de détails = moins de jetons à lire, donc peut-être plus rapide,
+        mais un chiffre peut être mal lu. Réglage de mesure, désactivé par défaut.
+        Lève ErreurAgent si la valeur n'est pas l'une des trois.
         """
         super().__init__(modele)
         self.modeles_secours = [m for m in modeles_secours if m and m != modele]
         # Le modèle qui a vraiment répondu, pour la trace (documents.modele_ia)
         self.modele_utilise = modele
         self.client = genai.Client(api_key=cle_api)
+        # Choix : on vérifie la valeur ici, avec un message clair. Sans cela, une
+        # faute de frappe dans le .env (« basse ») donnerait une erreur Python
+        # incompréhensible au moment de lire la première facture.
+        if resolution_image and resolution_image not in RESOLUTIONS:
+            raise ErreurAgent(f"IA_RESOLUTION_IMAGE : « {resolution_image} » inconnu. "
+                              f"Valeurs possibles : {', '.join(RESOLUTIONS)}, ou vide.")
+        self.resolution_image = (
+            getattr(types.MediaResolution, f"MEDIA_RESOLUTION_{resolution_image.upper()}")
+            if resolution_image else None
+        )
 
     @staticmethod
     def est_saturation(erreur: Exception) -> bool:
@@ -89,6 +109,8 @@ class ClientGemini(ClientIA):
                 # tokens, lowest latency » ; « minimal » n'existe pas pour ce
                 # modèle. Premier essai réel sans ce réglage : 335 s.
                 thinking_config=types.ThinkingConfig(thinking_level=types.ThinkingLevel.LOW),
+                # None = choix de Google (voir __init__)
+                media_resolution=self.resolution_image,
             ),
         )
         return réponse.text

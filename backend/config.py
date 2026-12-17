@@ -78,3 +78,8 @@ _secours = os.getenv("IA_MODELES_SECOURS")
 IA_MODELES_SECOURS: list[str] | None = (
     None if _secours is None else [m.strip() for m in _secours.split(",") if m.strip()]
 )
+
+# Résolution de l'image envoyée à Gemini (suite du #18) : "low", "medium" ou
+# "high". Choix : vide par défaut = comportement de Google. Réglage de mesure :
+# moins de détails peut accélérer la lecture, mais un chiffre peut être mal lu.
+IA_RESOLUTION_IMAGE: str | None = os.getenv("IA_RESOLUTION_IMAGE", "").strip().lower() or None
