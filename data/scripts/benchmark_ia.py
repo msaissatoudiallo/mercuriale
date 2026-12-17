@@ -12,12 +12,13 @@ reference/documents-test/ (ticket #11) : on garde ici les noms d'origine
 (T01, M1...) pour rester alignés avec le tableur de vérité terrain sans
 avoir à retrouver quelle photo renommée correspond à quelle ligne.
 
-Dépendance en plus de data/requirements.txt : PyMuPDF (conversion des PDF
-en image pour Groq/Mistral, qui ne lisent pas les PDF) :
-    pip install pymupdf
+Dépendances : backend/requirements-benchmark.txt (groq, mistralai, pandas,
+openpyxl, pymupdf) — séparées de backend/requirements.txt pour que Render
+n'installe pas ce qui ne sert pas au produit déployé (remarque de Melvyn).
 
 Usage :
     source .venv/bin/activate
+    pip install -r backend/requirements-benchmark.txt
     python data/scripts/benchmark_ia.py
 """
 

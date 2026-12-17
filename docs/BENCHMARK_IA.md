@@ -152,11 +152,13 @@ trancher**, plutôt que de décider à l'aveugle :
 
 ```bash
 source .venv/bin/activate
+pip install -r backend/requirements-benchmark.txt
 python data/scripts/benchmark_ia.py
 ```
 
 Nécessite `GEMINI_API_KEY` dans `.env` (Groq et Mistral exclus du script tant
 que les limites ci-dessus ne sont pas levées, voir `construire_clients()`).
-Dépendance en plus de `data/requirements.txt` : `pymupdf` (conversion des PDF
-en image, à reporter dans `data/requirements.txt` quand les branches se
-rejoignent dans `dev`).
+Les dépendances propres au benchmark (groq, mistralai, pandas, openpyxl,
+pymupdf) sont dans `backend/requirements-benchmark.txt`, séparées de
+`backend/requirements.txt` : Render ne les installe pas pour le produit
+déployé, qui n'utilise que Gemini (remarque de Melvyn sur la revue du #23).

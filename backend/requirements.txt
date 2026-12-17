@@ -10,7 +10,5 @@ uvicorn[standard]==0.57.0
 # Lecture du fichier .env (aucune clé dans le code)
 python-dotenv==1.2.4
 
-# Clients IA du benchmark (ticket #23) : un SDK par fournisseur testé
+# Client IA retenu pour la lecture de documents (#18, choisi par le benchmark #23)
 google-genai==3.11.1
-groq==1.7.0
-mistralai==3.12.0
