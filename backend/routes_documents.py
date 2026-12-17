@@ -1,0 +1,141 @@
+"""Routes de l'import des documents (ticket #19).
+
+- POST /documents/facture et POST /documents/devis : les deux tunnels,
+  un par bouton de l'écran Scanner (décision prise avec les CMO le 16/12) ;
+- GET  /documents          : les documents en attente (écran Aujourd'hui) ;
+- GET  /documents/{id}     : où en est un document (l'écran repose la question
+  pendant la lecture) ;
+- POST /documents/{id}/type       : confirmer l'autre type, sans relecture ;
+- POST /documents/{id}/validation : valider (avec corrections) ou refuser.
+
+Choix : ce fichier traduit seulement les demandes et les erreurs du web, comme
+routes_alertes.py (#31). Les règles sont dans documents.py, testables sans
+serveur.
+
+Choix : le fichier arrive tel quel dans le corps de la demande (le navigateur
+envoie directement la photo), et non en « formulaire » (multipart). Cela évite
+une dépendance de plus (python-multipart), pour un seul fichier par envoi.
+"""
+
+from typing import Literal
+
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
+from pydantic import BaseModel
+
+import documents
+from agents.agent import ErreurAgent
+from agents.agent_lecture import TAILLE_MAX, AgentLecture
+from agents.agent_redaction import AgentRedaction
+from agents.choix_client import creer_client
+from base_donnees import BaseDonnees, ErreurBase
+from routes_alertes import base_ou_503
+
+router = APIRouter(prefix="/documents", tags=["Documents"])
+
+
+def client_ia_ou_none():
+    """Le client d'IA du .env, ou None s'il n'est pas réglé (clé manquante).
+
+    Choix : une fonction à part, pour que les tests la remplacent par un faux
+    client (FastAPI « dependency_overrides »), sans clé ni internet.
+    """
+    try:
+        return creer_client()
+    except ErreurAgent:
+        return None
+
+
+def client_ia_ou_503(client=Depends(client_ia_ou_none)):
+    """Le client d'IA, ou l'erreur 503 : sans IA, on ne peut pas lire de document."""
+    if client is None:
+        raise HTTPException(503, "La lecture des documents n'est pas encore réglée sur le serveur (clé de l'IA).")
+    return client
+
+
+class DemandeType(BaseModel):
+    """Le type confirmé par le boulanger."""
+
+    type_document: Literal["facture", "devis"]
+
+
+class DemandeValidation(BaseModel):
+    """Ce que l'écran Valider envoie (actions.js, envoyerValidation)."""
+
+    reponse: Literal["valider", "refuser"]
+    corrections: list[dict] | None = None
+    date_document: str | None = None
+
+
+def traduire(erreur: Exception) -> HTTPException:
+    """Les erreurs de documents.py, en réponses web claires pour l'écran."""
+    if isinstance(erreur, documents.DocumentInconnu):
+        return HTTPException(404, "Ce document n'existe pas.")
+    if isinstance(erreur, documents.DejaTraite):
+        return HTTPException(409, "Ce document a déjà été traité, ou sa lecture n'est pas terminée.")
+    if isinstance(erreur, documents.FichierRefuse):
+        return HTTPException(400, str(erreur))
+    return HTTPException(503, str(erreur))  # ErreurBase
+
+
+@router.post("/{type_annonce}", status_code=202)
+async def envoyer(type_annonce: Literal["facture", "devis"], request: Request, taches: BackgroundTasks,
+                  fournisseur: str | None = None, nom_fichier: str | None = None,
+                  base: BaseDonnees = Depends(base_ou_503), client=Depends(client_ia_ou_503)) -> dict:
+    """Reçoit le document et lance sa lecture. Répond tout de suite (202 = « accepté »).
+
+    L'écran demande ensuite GET /documents/{id} pour savoir où en est la lecture.
+    """
+    # Choix : refuser un fichier trop gros AVANT de le lire en mémoire
+    if int(request.headers.get("content-length") or 0) > TAILLE_MAX:
+        raise HTTPException(413, "Le fichier est trop lourd (10 Mo au maximum).")
+    contenu = await request.body()
+    try:
+        documents.verifier_fichier(contenu)
+        document = documents.enregistrer_envoi(base, type_annonce, nom_fichier, fournisseur)
+    except (documents.FichierRefuse, ErreurBase) as erreur:
+        raise traduire(erreur) from erreur
+    # La lecture se fait après la réponse : le boulanger n'attend pas l'IA
+    taches.add_task(documents.lire_document, base, document["id"], contenu, AgentLecture(client))
+    return {"id": document["id"], "etat": "lecture"}
+
+
+@router.get("")
+def a_traiter(base: BaseDonnees = Depends(base_ou_503)) -> dict:
+    """Les documents en attente : en lecture, à valider, ou en erreur."""
+    try:
+        return {"documents": documents.documents_a_traiter(base)}
+    except ErreurBase as erreur:
+        raise traduire(erreur) from erreur
+
+
+@router.get("/{document_id}")
+def suivre(document_id: int, base: BaseDonnees = Depends(base_ou_503)) -> dict:
+    """Où en est un document : lecture, à valider, type à confirmer, doublon, erreur."""
+    try:
+        return documents.fiche_document(documents.document_de_la_boulangerie(base, document_id))
+    except (documents.DocumentInconnu, ErreurBase) as erreur:
+        raise traduire(erreur) from erreur
+
+
+@router.post("/{document_id}/type")
+def confirmer_type(document_id: int, demande: DemandeType, base: BaseDonnees = Depends(base_ou_503)) -> dict:
+    """Le boulanger confirme l'autre type : les calculs sont refaits, sans relire."""
+    try:
+        return documents.changer_type(base, document_id, demande.type_document)
+    except (documents.DocumentInconnu, documents.DejaTraite, ErreurBase) as erreur:
+        raise traduire(erreur) from erreur
+
+
+@router.post("/{document_id}/validation")
+def valider(document_id: int, demande: DemandeValidation, base: BaseDonnees = Depends(base_ou_503),
+            client=Depends(client_ia_ou_none)) -> dict:
+    """Valide (prix enregistrés, alertes créées) ou refuse le document.
+
+    Choix : la rédaction des alertes marche aussi sans IA (client None) : les
+    textes modèles du #31 prennent le relais. Valider ne dépend donc jamais de l'IA.
+    """
+    try:
+        return documents.valider_document(base, document_id, demande.reponse, AgentRedaction(client),
+                                          demande.corrections, demande.date_document)
+    except (documents.DocumentInconnu, documents.DejaTraite, ErreurBase) as erreur:
+        raise traduire(erreur) from erreur

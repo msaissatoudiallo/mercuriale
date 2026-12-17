@@ -9,6 +9,8 @@ autre adresse que l'API) à appeler ce serveur.
 
 Ticket #31 : ajoute les routes des alertes et des décisions (routes_alertes.py).
 
+Ticket #19 : ajoute l'import des documents, facture ou devis (routes_documents.py).
+
 Lancer le serveur (depuis le dossier backend/) :
     uvicorn main:app --reload --port 8000
 """
@@ -18,6 +20,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from config import ORIGINES_AUTORISEES
 from routes_alertes import router as routes_alertes
+from routes_documents import router as routes_documents
 
 # Choix : un titre et une description explicites. FastAPI les affiche dans la
 # documentation automatique (/docs), que le ticket #6 demande de rendre visible.
@@ -48,6 +51,9 @@ app.add_middleware(
 
 # GET /alertes et POST /decisions (#31)
 app.include_router(routes_alertes)
+
+# Envoi, suivi, type et validation des documents (#19)
+app.include_router(routes_documents)
 
 
 @app.get("/health")
