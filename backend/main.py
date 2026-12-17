@@ -17,6 +17,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from config import ORIGINES_AUTORISEES
+from routes_prix import router as routes_prix
 from routes_alertes import router as routes_alertes
 
 # Choix : un titre et une description explicites. FastAPI les affiche dans la
@@ -45,6 +46,9 @@ app.add_middleware(
     allow_headers=["Content-Type"],
     allow_credentials=False,
 )
+
+# GET /prix (#58)
+app.include_router(routes_prix)
 
 # GET /alertes et POST /decisions (#31)
 app.include_router(routes_alertes)
