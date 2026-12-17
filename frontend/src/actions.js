@@ -222,20 +222,20 @@ export function choisirFichiers(liste) {
 }
 
 /**
- * Mode démo seulement : le document a-t-il été envoyé dans le mauvais
- * tunnel ? On le devine au nom du fichier (« devis_bocage.pdf » envoyé comme
- * facture). Le vrai contrôle sera fait par l'agent de lecture (ticket #18),
- * qui lit le type imprimé sur le document. Renvoie le message de refus, ou null.
+ * Mode démo : ce que « l'IA » pense du document : « facture », « devis », ou
+ * null si elle n'est pas sûre. On le devine au nom du fichier
+ * (« devis_bocage.pdf ») ; un nom qui dit les deux donne null, un nom qui ne
+ * dit rien donne le type choisi. La vraie réponse viendra de l'agent de
+ * lecture (ticket #18), qui regarde le contenu du document.
  */
-function demoMauvaisType(nom, type) {
+function demoTypeLu(nom, type) {
   const nomBas = String(nom || '').toLowerCase()
-  if (type === 'facture' && /devis|tarif|catalogue|mercuriale/.test(nomBas)) {
-    return "Ce document ressemble à un devis, pas à une facture. Rien n'est enregistré : renvoyez-le avec « Devis »."
-  }
-  if (type === 'devis' && /factur/.test(nomBas)) {
-    return "Ce document ressemble à une facture, pas à un devis. Rien n'est enregistré : renvoyez-le avec « Facture »."
-  }
-  return null
+  const devis = /devis|tarif|catalogue|mercuriale/.test(nomBas)
+  const facture = /factur/.test(nomBas)
+  if (devis && facture) return null
+  if (devis) return 'devis'
+  if (facture) return 'facture'
+  return type
 }
 
 /**
@@ -269,7 +269,8 @@ function demoAjouterDocument(nomFichier, type) {
  * En mode démo, l'envoi prend 450 ms et la lecture 1,5 s (valeurs de la
  * démo). Le résultat est rangé dans s.suivi.resultat :
  *   - { genre: 'valider', id, doc } : lu, à valider ;
- *   - { genre: 'mauvais-type', message } : envoyé dans le mauvais tunnel.
+ *   - { genre: 'type-a-confirmer', typeLu } : l'IA a lu un autre type que celui
+ *     choisi, ou n'est pas sûre (typeLu null) : on demande au boulanger (#49).
  * La démo des CMO interrogeait n8n toutes les quelques secondes pour trouver
  * le résultat ; notre API pourra le renvoyer directement (ticket #19).
  */
@@ -291,13 +292,13 @@ export function envoyerDocument() {
     s.suivi = { resultat: null, anime: false, minuteur: null }
     reafficher()
     annoncer('Document envoyé.')
-    // La lecture : le document est refusé s'il n'est pas du bon type, sinon il passe « à valider »
+    // La lecture : si le type lu n'est pas celui choisi, on demande au boulanger ; sinon « à valider »
     const suivi = s.suivi
     suivi.minuteur = setTimeout(() => {
-      const refus = demoMauvaisType(nom, type)
-      if (refus) {
-        suivi.resultat = { genre: 'mauvais-type', message: refus }
-        annoncer('Document refusé. ' + refus)
+      const typeLu = demoTypeLu(nom, type)
+      if (typeLu !== type) {
+        suivi.resultat = { genre: 'type-a-confirmer', typeLu }
+        annoncer('Facture ou devis ? À vous de confirmer.')
       } else {
         const doc = demoAjouterDocument(nom, type)
         suivi.resultat = { genre: 'valider', id: doc.id, doc }
@@ -309,15 +310,28 @@ export function envoyerDocument() {
 }
 
 /**
- * « Renvoyer comme devis » (ou facture) après un refus pour mauvais type :
- * on garde le même fichier, on change le type et on renvoie.
+ * Le boulanger dit si le document est une facture ou un devis (ticket #49).
+ * Le document est déjà lu : on garde la lecture, sans rien renvoyer à l'IA,
+ * et il passe « à valider » avec le bon type. Le boulanger a le dernier mot,
+ * même s'il contredit l'IA.
  */
-export function renvoyerAutreType() {
+export function confirmerType(type) {
   const s = etat.scan
-  s.type = s.type === 'facture' ? 'devis' : 'facture'
-  s.suivi = null
-  s.statut = 'pret'
-  envoyerDocument()
+  if (!s.suivi || !s.fichier) return
+  s.type = type
+  const doc = demoAjouterDocument(s.fichier.name || 'document', type)
+  s.suivi.resultat = { genre: 'valider', id: doc.id, doc }
+  s.suivi.anime = true
+  annoncer('Type confirmé : ' + type + '. À vous de valider.')
+}
+
+/** Même chose pour un document d'un envoi groupé. */
+export function confirmerTypeLot(item, type) {
+  item.type = type
+  demoAjouterDocument(item.fichier.name, type)
+  item.statut = 'ok'
+  item.message = null
+  annoncer('Type confirmé : ' + type + '.')
 }
 
 /**
@@ -352,10 +366,11 @@ export function envoyerLot() {
       return
     }
     setTimeout(() => {
-      const refus = demoMauvaisType(item.fichier.name, item.type)
-      if (refus) {
-        item.statut = 'erreur'
-        item.message = refus
+      const typeLu = demoTypeLu(item.fichier.name, item.type)
+      if (typeLu !== item.type) {
+        // Pas un échec : la pastille attend que le boulanger confirme le type
+        item.statut = 'type'
+        item.message = typeLu ? 'Ressemble à ' + (typeLu === 'devis' ? 'un devis' : 'une facture') + '. Confirmez :' : 'Facture ou devis ? Confirmez :'
       } else {
         demoAjouterDocument(item.fichier.name, item.type)
         item.statut = 'ok'

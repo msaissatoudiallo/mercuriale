@@ -1,0 +1,22 @@
+Lis le document joint (photo ou PDF) : c'est un document d'achat d'une boulangerie artisanale.
+Type annoncé par le boulanger : $type_annonce. Fournisseur indiqué : $fournisseur_saisi.
+Produits déjà connus de cette boulangerie : $produits_connus.
+
+Réponds UNIQUEMENT avec un objet JSON valide, sans texte autour et sans balises de code.
+Format attendu :
+{"type_document_lu": "facture, devis ou autre", "fournisseur": "texte ou null", "numero_document": "texte ou null", "date": "AAAA-MM-JJ ou null", "qualite_image": "nette, floue ou partielle", "remise_pied_pct": null, "frais_hors_produits": [{"libelle": "texte", "montant_ht": 0}], "lignes": [{"libelle_exact": "texte de la ligne exactement comme imprimé", "produit": "nom générique court et stable, ex. Beurre de tourage 82 %", "quantite": 0, "prix_unitaire_ht": 0, "montant_ht": 0, "poids_ou_volume_unitaire": 0, "unite_contenance": "g, kg, mL, cL ou L, ou null", "nb_unites_par_colis": 0, "unite_base": "kg, L ou unite", "confiance": 0.0}]}
+
+Règles :
+- type_document_lu : ce que le document est vraiment, quel que soit le type annoncé. « facture » si c'est une facture (des produits livrés et facturés, avec un numéro de facture). « devis » si c'est un devis, un tarif, un catalogue ou une mercuriale (des prix proposés, sans livraison facturée). « autre » si ce n'est ni l'un ni l'autre (ticket de caisse, bon de livraison sans prix, courrier, photo sans rapport).
+- Recopie les chiffres tels qu'ils sont imprimés. Ne calcule rien : aucune multiplication, aucune division, aucune conversion d'unité.
+- quantite = la quantité facturée (colonne Qté). prix_unitaire_ht et montant_ht = les colonnes du document.
+- poids_ou_volume_unitaire et unite_contenance = la contenance d'UNE unité vendue, telle qu'écrite dans le libellé (« 2KG » → 2 et "kg" ; « 500G » → 500 et "g" ; « 1L » → 1 et "L"). Si le prix est déjà au kilo ou au litre, mets 1 et "kg" ou "L". Si la contenance n'est écrite nulle part, mets null.
+- nb_unites_par_colis = le nombre d'unités par colis s'il est écrit (« X12 », « carton de 6 »). Si la ligne est vendue à l'unité, mets 1.
+- unite_base : "kg" pour ce qui se vend au poids, "L" pour les liquides, "unite" pour ce qui se compte.
+- produit : un nom générique qui restera le même d'une facture et d'un fournisseur à l'autre (sert à comparer les prix). Si la ligne est le même article qu'un des produits déjà connus (même produit, même qualité), recopie exactement ce nom. Sinon, crée un nom court.
+- Ce qui n'est pas un produit (livraison, transport, port, surcharge carburant, consigne, palette, frais de dossier, éco-participation) : ne le mets PAS dans lignes, mets-le dans frais_hors_produits avec son montant HT.
+- Remise globale en pourcentage écrite en bas de la facture (« remise 5 % sur le total ») : mets ce pourcentage dans remise_pied_pct (5 pour 5 %). Sinon null. Une remise écrite sur une seule ligne reste dans cette ligne.
+- Mercuriale, catalogue ou devis sans quantité : quantite = null, montant_ht = null, prix_unitaire_ht = le prix affiché.
+- Chiffre illisible ou absent : null. N'invente jamais un chiffre.
+- confiance : ta certitude sur la lecture de la ligne, de 0 à 1 (1 = parfaitement lisible).
+- qualite_image : « nette » si tout se lit sans effort ; « floue » si une partie du texte est difficile à lire (flou, reflet, photo de travers, basse résolution) ; « partielle » si la page est coupée. Sois sévère : au moindre doute, mets « floue » et baisse la confiance des lignes concernées.

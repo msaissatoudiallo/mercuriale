@@ -88,6 +88,34 @@ export function sousTitreAlerte(a) {
 }
 
 /**
+ * Écart en euros entre l'ancien et le nouveau prix d'une alerte :
+ * « +1,10 €/kg ». Null si l'ancien prix est inconnu ou si l'écart est nul.
+ * Repris de ecartEnEuros() de la démo des CMO (17/12/2026).
+ */
+export function ecartEnEuros(a) {
+  if (a.ancien_prix === null || a.ancien_prix === undefined) return null;
+  return ecartSigne(Number(a.nouveau_prix) - Number(a.ancien_prix), a.unite);
+}
+/** Écart de prix signé, par unité : 1.1 et « kg » donnent « +1,10 €/kg ». Null sous un demi-centime. */
+export function ecartSigne(e, u) {
+  return Math.abs(e) >= 0.005 ? (e > 0 ? '+' : '−') + prixU(Math.abs(e), u) : null;
+}
+
+/**
+ * L'alerte d'un produit, pour les boutons des listes : celle qui attend une
+ * décision, sinon celle de sa décision la plus récente. Renvoie
+ * { alerte, id, choix } (choix null si rien n'est décidé), ou null.
+ * Repris de suiviDuProduit() de la démo des CMO (17/12/2026).
+ */
+export function suiviDuProduit(d, produit) {
+  var a = (d.a_decider || []).find(function (x) { return x.produit === produit; });
+  if (a) return { alerte: a, id: a.id, choix: null };
+  var x = (d.decisions || []).filter(function (y) { return y.produit === produit && y.alerte; })
+    .sort(function (m, n) { return String(n.date).localeCompare(String(m.date)) || Number(n.decision_id) - Number(m.decision_id); })[0];
+  return x ? { alerte: x.alerte, id: x.alerte_id, choix: x.choix } : null;
+}
+
+/**
  * Fait défiler la page jusqu'à un élément, en douceur sauf si l'utilisateur
  * a demandé moins d'animations. Repris de defiler() de la démo.
  */

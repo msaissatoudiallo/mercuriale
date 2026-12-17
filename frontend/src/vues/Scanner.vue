@@ -6,8 +6,8 @@
   lignes 5131 à 5220), avec un changement décidé au call CMO du 16/12 :
   deux entrées séparées, « Facture » et « Devis », choisies en haut de
   l'écran. La démo devinait le type d'après le nom du fichier ; ici c'est le
-  boulanger qui le dit, et un document envoyé dans la mauvaise entrée est
-  refusé (contrôle fait par l'agent de lecture, ticket #18).
+  boulanger qui le dit. Si l'agent de lecture (ticket #18) lit un autre type,
+  l'écran propose de le corriger en un clic, sans rejeter le document (#49).
 
   Les étapes de l'écran :
     1. départ : le viseur (ouvre l'appareil photo) et « Importer » ;
@@ -118,8 +118,11 @@ onBeforeUnmount(() => {
       <BlocLot v-if="s.statut === 'lot'" />
 
       <template v-else>
-        <!-- Deux entrées : facture ou devis (décision du call CMO) -->
-        <Segments v-model="etat.scan.type" :options="TYPES" etiquette="Type de document" :class="{ 'segments-bloque': envoi }" />
+        <!-- Deux entrées : facture ou devis (décision du call CMO).
+             Cachées une fois le fichier choisi (#49) : sinon on croit que le même
+             document est à la fois dans Facture et dans Devis. Le type choisi reste
+             écrit sous l'aperçu, et « Changer » ramène aux deux entrées. -->
+        <Segments v-if="!enApercu" v-model="etat.scan.type" :options="TYPES" etiquette="Type de document" />
 
         <!-- Départ : le viseur (toute la carte ouvre l'appareil photo), puis l'import -->
         <template v-if="!enApercu">
@@ -159,11 +162,3 @@ onBeforeUnmount(() => {
     </template>
   </div>
 </template>
-
-<style scoped>
-/* Pendant l'envoi, on ne change plus le type du document parti */
-.segments-bloque {
-  pointer-events: none;
-  opacity: 0.6;
-}
-</style>

@@ -1,0 +1,18 @@
+# Dépendances du benchmark IA (ticket #23, data/scripts/benchmark_ia.py).
+#
+# Séparées de requirements.txt : Render ne les installe pas pour le produit
+# déployé, qui n'utilise que Gemini (voir requirements.txt). Ce fichier sert
+# seulement à relancer la comparaison en local, pour re-tester ou ajouter un
+# fournisseur plus tard.
+# Installation : pip install -r backend/requirements-benchmark.txt
+
+# Clients IA non retenus en production, testés par comparaison uniquement
+groq==1.7.0
+mistralai==3.12.0
+
+# Lecture de la vérité terrain (jeu-de-test/Verite_terrain_et_resultats.xlsx)
+pandas==3.1.2
+openpyxl==3.1.5
+
+# Conversion des tarifs PDF en image (Groq/Mistral ne lisent pas les PDF)
+pymupdf==2.2
