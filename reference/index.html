@@ -938,6 +938,7 @@ a.rang:active, button.rang:active { background: var(--surface-alt); }
 }
 /* Action secondaire rangée dans la page, sous la carte (jamais dans le pied fixe) */
 .suite-decision { display: flex; justify-content: center; }
+.rappel-changer { margin: 0 6px; text-align: center; }
 .suite-decision > .btn { max-width: 430px; }
 .pied-ligne-duo {
   display: grid;
@@ -2225,6 +2226,32 @@ body.a-defile .barre-haut { background: rgba(245, 241, 233, 0.95); border-bottom
 .scan-astuces { font-size: 14px; }
 .scan-apercu { border-radius: var(--r-lg); background: #15110B; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06), 0 26px 50px -24px rgba(60, 36, 4, 0.6); }
 .scan-etapes li.en-cours .scan-etape-point { box-shadow: 0 0 0 5px rgba(255, 201, 60, 0.30), 0 0 18px 2px rgba(255, 170, 30, 0.55); }
+/* Suivi de la lecture : l'étape en cours respire tant que Mercuriale lit, puis chaque étape se pose */
+.scan-etapes li.en-cours .scan-etape-point::after { content: ''; position: absolute; inset: -2px; border-radius: 50%; border: 2px solid rgba(255, 170, 30, 0.8); pointer-events: none; animation: ondeLecture 1900ms cubic-bezier(0.22, 0.61, 0.36, 1) infinite; }
+.scan-etapes li.en-cours.lent .scan-etape-point::after, .scan-etapes li.en-cours.pose .scan-etape-point::after { content: none; }
+@keyframes ondeLecture { from { transform: scale(1); opacity: 0.9; } 72%, to { transform: scale(2.2); opacity: 0; } }
+.scan-etapes li.echec .scan-etape-point { background: var(--danger); border-color: var(--danger); }
+.scan-etapes li.echec .scan-etape-titre { color: var(--danger-sombre); }
+.scan-etapes li.neutre .scan-etape-point { background: var(--trait-champ); border-color: var(--trait-champ); }
+.scan-etape-titre, .scan-etape-detail, .encadre-info-msg { overflow-wrap: anywhere; } /* un nom de fichier très long ne pousse plus la page de côté */
+.scan-etape-detail.message { font-size: 16px; line-height: 1.45; color: var(--texte); }
+.scan-etapes li > .pastille { align-self: flex-start; margin-top: 5px; }
+.scan-etapes li > .btn-compact { align-self: flex-start; margin-top: 8px; background: var(--surface-alt); box-shadow: none; }
+/* À l'arrivée du résultat, seul ce qui change bouge : le reste de la carte ne clignote pas */
+.scan-etapes li.n-point .scan-etape-point { animation: etapePosee 480ms var(--courbe) backwards; }
+.scan-etapes li.n-titre .scan-etape-titre, .scan-etapes li.n-detail .scan-etape-detail, .scan-etapes li.n-detail > .pastille { animation: develop 400ms var(--courbe) backwards; animation-delay: 50ms; }
+.scan-etapes li.n-apres .scan-etape-point { animation-delay: 110ms; }
+.scan-etapes li.n-apres .scan-etape-titre, .scan-etapes li.n-apres .scan-etape-detail { animation-delay: 160ms; }
+.scan-suite.n-tuile .resultat-tuile { animation: etapePosee 500ms var(--courbe) backwards; }
+.scan-suite.n-titre .resultat-tete h2 { animation: develop 400ms var(--courbe) backwards; }
+.scanner-col > .btn.vient { animation: arrivee 420ms var(--courbe) backwards; animation-delay: 90ms; }
+@keyframes etapePosee { from { transform: scale(0.5); opacity: 0.4; } 62% { transform: scale(1.1); opacity: 1; } }
+/* Les boutons viennent de changer : pendant un court instant, un doigt déjà lancé ne déclenche rien */
+.scanner-col.garde > .btn, .scanner-col.garde .btn-compact { pointer-events: none; }
+@media (prefers-reduced-motion: reduce) {
+  .scan-etapes li .scan-etape-point, .scan-etapes li .scan-etape-titre, .scan-etapes li .scan-etape-detail, .scan-etapes li > .pastille, .scan-suite .resultat-tuile, .scan-suite .resultat-tete h2, .scanner-col > .btn.vient { animation: none !important; }
+  .scan-etapes li.en-cours .scan-etape-point::after { content: none; }
+}
 .zone-depot { border-radius: var(--r-lg); background: rgba(255, 255, 255, 0.5); }
 .barre-progres { background: rgba(40, 28, 8, 0.09); }
 .barre-progres > span { background: linear-gradient(90deg, #FFC93C, #FF9F1C); }
@@ -2318,6 +2345,52 @@ body.a-defile .barre-haut { background: rgba(245, 241, 233, 0.95); border-bottom
   .nav-pastille { transition: none !important; }
 }
 
+
+/* ---------- 16/12 : trois onglets puis Scanner ; prix et marché sur la même ligne ; historique ---------- */
+.nav { grid-template-columns: repeat(3, minmax(0, 1fr)) auto; gap: 4px; }
+.nav-scanner { flex-direction: column; gap: 3px; padding: 0 16px; font-size: 13px; font-weight: 700; }
+.nav-scanner svg { width: 22px; height: 22px; }
+@media (max-width: 350px) {
+  .nav .nav-scanner { padding: 0 10px; }
+  .nav .onglet, .nav .nav-scanner { font-size: 12px; }
+}
+.legende-prix { margin: -4px 4px 0; font-size: 14px; line-height: 1.45; color: var(--texte-sec); }
+.legende-prix b { color: var(--texte); font-weight: 700; }
+.face-a-face { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 8px; max-width: 440px; }
+.face { display: flex; flex-direction: column; gap: 1px; min-width: 0; padding: 7px 11px 8px; border-radius: 13px; background: var(--surface-alt); box-shadow: inset 0 0 0 1px rgba(40, 28, 8, 0.045); }
+.face-nom { font-family: var(--font-mono); font-size: 12px; font-weight: 500; letter-spacing: 0.07em; text-transform: uppercase; color: var(--texte-sec); }
+.face-val { font-family: var(--font-titre); font-size: 16px; font-weight: 700; letter-spacing: -0.015em; white-space: nowrap; color: var(--texte); }
+.face.hausse { background: var(--framboise-clair); }
+.face.hausse .face-val, .face.hausse .face-nom { color: var(--framboise); }
+.face.baisse { background: var(--pistache-clair); }
+.face.baisse .face-val, .face.baisse .face-nom { color: var(--pistache); }
+.verdict { display: flex; align-items: baseline; gap: 7px; margin-top: 7px; font-size: 14px; font-weight: 600; line-height: 1.35; color: var(--texte-sec); }
+.verdict::before { content: ''; flex: none; width: 8px; height: 8px; border-radius: 50%; background: currentColor; transform: translateY(-1px); }
+.verdict.hausse { color: var(--framboise); }
+.verdict.baisse { color: var(--pistache); }
+.verdict.ambre { color: var(--texte); }
+.verdict.ambre::before { background: var(--ambre); }
+.histo-resume { display: flex; flex-wrap: wrap; gap: 6px; margin: -4px 2px 0; }
+.face-sous { font-size: 13px; font-weight: 600; line-height: 1.3; letter-spacing: -0.005em; white-space: nowrap; color: var(--texte-sec); }
+.face.hausse .face-sous { color: var(--framboise); }
+.face.baisse .face-sous { color: var(--pistache); }
+.chiffre-euros { font-family: var(--font-titre); font-size: 15px; font-weight: 700; letter-spacing: -0.015em; color: var(--texte); }
+.marche-case.hausse .chiffre-euros { color: var(--framboise); }
+/* Négocier / Changer de fournisseur, sous le produit */
+.face-sous b { font-weight: 700; color: var(--texte); }
+.rang-actions { display: grid; grid-template-columns: auto minmax(0, auto); justify-content: start; gap: 8px; padding: 0 16px 14px 73px; margin-top: -3px; }
+.rang-actions + .rang { position: relative; }
+.rang-actions + .rang::before { content: ''; position: absolute; top: 0; left: 73px; right: 16px; height: 1px; background: var(--trait); }
+.btn-mini { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-width: 0; min-height: 44px; padding: 5px 15px 5px 13px; border-radius: 22px; border: 1px solid rgba(40, 28, 8, 0.14); background: #fff; font: inherit; font-size: 14.5px; font-weight: 700; line-height: 1.15; letter-spacing: -0.01em; text-align: left; color: var(--texte); cursor: pointer; box-shadow: inset 0 1px 0 #fff, 0 6px 14px -10px rgba(60, 40, 10, 0.45); transition: transform var(--t-normal) var(--ressort), background var(--t-rapide), border-color var(--t-rapide); -webkit-tap-highlight-color: transparent; }
+.btn-mini svg { flex: none; }
+.btn-mini[data-direct="negocier"] { background: var(--beurre-clair); border-color: #F1DC9A; color: var(--beurre-encre); }
+.btn-mini:active { transform: scale(0.955); }
+@media (hover: hover) { .btn-mini:hover { border-color: rgba(40, 28, 8, 0.3); transform: translateY(-1px); } .btn-mini[data-direct="negocier"]:hover { background: #FFEFC0; border-color: var(--beurre); } }
+.btn-mini.fait, .btn-mini.fait[data-direct="negocier"] { background: var(--pistache-clair); border-color: transparent; color: var(--pistache); box-shadow: none; }
+@media (max-width: 350px) { .rang-actions { padding: 0 12px 12px 62px; gap: 6px; } .rang-actions + .rang::before { left: 62px; right: 12px; } .rang-actions.sous-creme { padding-left: 12px; } .rang-actions.sous-creme + .rang::before { left: 12px; } .btn-mini { padding: 5px 12px 5px 10px; font-size: 14px; } }
+@media (prefers-reduced-motion: reduce) { .btn-mini { transition: none; } }
+.pied-ligne-duo.sans-nom { grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); }
+.scan-fiche { padding: 13px 16px; }
 </style>
 </head>
 <body>
@@ -2354,9 +2427,9 @@ body.a-defile .barre-haut { background: rgba(245, 241, 233, 0.95); border-bottom
         <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h6.2a1.5 1.5 0 0 1 1.06.44l6.8 6.8a1.5 1.5 0 0 1 0 2.12l-6.2 6.2a1.5 1.5 0 0 1-2.12 0l-6.8-6.8A1.5 1.5 0 0 1 4 11.7z"/><circle cx="8.5" cy="8.5" r="1.2"/></svg>
         <span>Mes prix</span>
       </a>
-      <a class="sb-lien" href="#/marche" data-sb-onglet="marche">
-        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19h16"/><path d="M6 15l4-4 3 3 5-6"/><path d="M15 8h3v3"/></svg>
-        <span>Marché France</span>
+      <a class="sb-lien" href="#/historique" data-sb-onglet="historique">
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2" fill="none"/></svg>
+        <span>Historique</span>
       </a>
     </nav>
 
@@ -2384,15 +2457,21 @@ body.a-defile .barre-haut { background: rgba(245, 241, 233, 0.95); border-bottom
       </span>
       <span>Aujourd'hui</span>
     </a>
-    <a class="nav-scanner" id="lien-scanner" href="#/scanner" data-onglet="scanner">
-      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9a2 2 0 0 1 2-2h1.6l1.2-1.8h6.4L16.4 7H18a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.2"/></svg>
-      <span>Scanner</span>
-    </a>
     <a class="onglet" href="#/prix" data-onglet="prix">
       <span class="onglet-ico">
         <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h6.2a1.5 1.5 0 0 1 1.06.44l6.8 6.8a1.5 1.5 0 0 1 0 2.12l-6.2 6.2a1.5 1.5 0 0 1-2.12 0l-6.8-6.8A1.5 1.5 0 0 1 4 11.7z"/><circle cx="8.5" cy="8.5" r="1.2"/></svg>
       </span>
       <span>Mes prix</span>
+    </a>
+    <a class="onglet" href="#/historique" data-onglet="historique">
+      <span class="onglet-ico">
+        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2" fill="none"/></svg>
+      </span>
+      <span>Historique</span>
+    </a>
+    <a class="nav-scanner" id="lien-scanner" href="#/scanner" data-onglet="scanner">
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9a2 2 0 0 1 2-2h1.6l1.2-1.8h6.4L16.4 7H18a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.2"/></svg>
+      <span>Scanner</span>
     </a>
   </nav>
 </div>
@@ -2466,13 +2545,14 @@ body.a-defile .barre-haut { background: rgba(245, 241, 233, 0.95); border-bottom
     recherchePrix: '',
     toutVoir: false,
     toutMarche: false,
+    voirFamilles: false,
+    directe: null,
     validations: {},
     corrections: {},
     dates: {},
     apercus: {},
     resultats: {},
     copie: false,
-    changer: {},
     detailsOuverts: {},
     origineRetour: '#/',
     sheet: null,
@@ -2637,6 +2717,156 @@ body.a-defile .barre-haut { background: rgba(245, 241, 233, 0.95); border-bottom
     return ICONES.defaut;
   }
 
+  // ---------- Logos produit : un dessin par produit courant en boulangerie (trait encre + aplat de couleur) ----------
+  // Chaque logo : [forme pleine, couleur, traits en plus, détail plein, couleur du détail]
+  var OEUF = 'M12 3c3.6 0 6.5 5.6 6.5 10.3a6.5 6.5 0 0 1-13 0C5.5 8.6 8.4 3 12 3z';
+  var TABLETTE = 'M7.5 3h9A2.5 2.5 0 0 1 19 5.5v13a2.5 2.5 0 0 1-2.5 2.5h-9A2.5 2.5 0 0 1 5 18.5v-13A2.5 2.5 0 0 1 7.5 3z';
+  var CARREAUX = 'M5 9h14 M5 15h14 M12 3v18';
+  var BOITE = 'M6 7.5h12V19a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2z';
+  var SAC = 'M8 3.5h8l-1.2 3c2.6 1.7 4.2 4.8 4.2 8.3 0 3.9-2.4 6.2-7 6.2s-7-2.3-7-6.2c0-3.5 1.6-6.6 4.2-8.3z';
+  var SAC_FARINE = 'M7.2 6.5h9.6a2.7 2.7 0 0 1 2.7 2.7v8.6a3.2 3.2 0 0 1-3.2 3.2H7.7a3.2 3.2 0 0 1-3.2-3.2V9.2a2.7 2.7 0 0 1 2.7-2.7z';
+  var TROIS_SUCRES = 'M4 13h7.5v7.5H4z M12.5 13H20v7.5h-7.5z M8.2 4.5h7.6V12H8.2z';
+  var LOGOS = {
+    croissant: ['M3.5 16c0-5.5 3.8-9.5 8.5-9.5s8.5 4 8.5 9.5c0 1.2-1.3 1.8-2.3 1.1-1.7-1.3-3.6-2.1-6.2-2.1s-4.5.8-6.2 2.1c-1 .7-2.3.1-2.3-1.1z', '#F6C274', 'M9.3 7l1.1 8.1 M14.7 7l-1.1 8.1'],
+    chocoNoir: [TABLETTE, '#A87352', CARREAUX],
+    chocoLait: [TABLETTE, '#DDB088', CARREAUX],
+    chocoBlanc: [TABLETTE, '#FFF3D6', CARREAUX],
+    pepites: ['M12 3.5c.6 2.2 4 3.6 4 6.2a4 4 0 0 1-8 0c0-2.6 3.4-4 4-6.2z M6.5 13.5c.4 1.5 2.6 2.4 2.6 4.2a2.6 2.6 0 0 1-5.2 0c0-1.8 2.2-2.7 2.6-4.2z M17.5 13.5c.4 1.5 2.6 2.4 2.6 4.2a2.6 2.6 0 0 1-5.2 0c0-1.8 2.2-2.7 2.6-4.2z', '#A87352'],
+    cacao: [BOITE, '#B98562', 'M9.5 13.5h5', 'M5 4.5h14v3H5z', '#E9C7A8'],
+    boiteLait: [BOITE, '#D5E6F7', 'M9.5 13.5h5', 'M5 4.5h14v3H5z', '#FFFFFF'],
+    beurre: ['M3 11.5l4.5-4.5h13v6L16 17.5H3z', '#FFD867', 'M3 11.5h13 M16 11.5v6 M16 11.5l4.5-4.5 M7.5 11.5v6'],
+    plaque: ['M2.5 13.5l5-5h14V11l-5 5h-14z', '#FFE596', 'M2.5 13.5h14 M16.5 13.5l5-5 M16.5 13.5V16'],
+    margarine: ['M4.5 9.5h15l-1.4 9.2a2 2 0 0 1-2 1.8H7.9a2 2 0 0 1-2-1.8z', '#FFEDB0', '', 'M3.5 6.5h17v3h-17z', '#FFD867'],
+    creme: ['M9.5 3h5v3l2.5 3.5V19a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V9.5L9.5 6z', '#FFF1CF', 'M7 13h10 M9.5 6h5'],
+    lait: ['M6.5 4h11l-1.3 15.2a2 2 0 0 1-2 1.8H9.8a2 2 0 0 1-2-1.8z', '#FFFFFF', '', 'M7.1 10.5h9.8l-.75 8.7a2 2 0 0 1-2 1.8H9.85a2 2 0 0 1-2-1.8z', '#D3E6F8'],
+    fromage: ['M3 11l12-6c3.3 0 6 2.7 6 6v7.5H3z', '#FFD98A', 'M3 11h18 M8 14.6h.01 M13.5 15.4h.01 M17.2 14h.01'],
+    oeuf: [OEUF, '#FFE2BD', 'M8.7 13a3.4 3.4 0 0 0 2 3.6'],
+    jaune: [OEUF, '#FFFFFF', '', 'M12 10.2a3.7 3.7 0 1 0 0 7.4 3.7 3.7 0 0 0 0-7.4z', '#FFC93C'],
+    blancOeuf: [OEUF, '#FFFFFF', 'M8.7 13a3.4 3.4 0 0 0 2 3.6'],
+    oeufLiquide: ['M6.5 7h11v12a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2z', '#FFF6E0', 'M6.5 7 9 3.5h6L17.5 7', 'M12 10.3c1.5 0 2.8 2.3 2.8 4.2a2.8 2.8 0 0 1-5.6 0c0-1.9 1.3-4.2 2.8-4.2z', '#FFC93C'],
+    sacFarine: [SAC_FARINE, '#F7E9CC', 'M8.2 6.5 7 3h10l-1.2 3.5'],
+    sac: [SAC, '#EFE5D2', 'M9.3 6.5h5.4 M9.5 14.5h5'],
+    sucre: ['M6 7h12v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1z', '#FFFFFF', 'M6 7l1.8-3.5h8.4L18 7', 'M12 10.5l3 3.5-3 3.5-3-3.5z', '#BFDCF5'],
+    sucreGlace: ['M4.5 7.5h15a7.5 6.5 0 0 1-15 0z', '#FFFFFF', 'M2.5 7.5h19 M8.5 17.5h.01 M12 19h.01 M15.5 17.5h.01 M10.2 20.8h.01 M13.8 20.8h.01'],
+    cassonade: [TROIS_SUCRES, '#DDA66A'],
+    morceaux: [TROIS_SUCRES, '#FFFFFF'],
+    levure: ['M5.5 15a4 4 0 1 0 8 0 4 4 0 1 0-8 0z M14 9.2a2.6 2.6 0 1 0 5.2 0 2.6 2.6 0 1 0-5.2 0z M7.7 5.5a1.6 1.6 0 1 0 3.2 0 1.6 1.6 0 1 0-3.2 0z', '#EFDFC4'],
+    levureSeche: ['M6.5 3.5h11v17h-11z', '#F4E8D0', 'M6.5 6.5h11 M6.5 17.5h11', 'M12 9.6a2.4 2.4 0 1 0 0 4.8 2.4 2.4 0 0 0 0-4.8z', '#E5C99A'],
+    levain: ['M7 7.5h10V19a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2z', '#F1E3C8', 'M7 12h10 M10 15.5h.01 M13.6 17.3h.01 M13.2 14.4h.01', 'M6 4.5h12v3H6z', '#D9B88A'],
+    sel: ['M8 9h8l1 10.5a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 7 19.5z', '#FFFFFF', 'M10.6 6.9h.01 M13.4 6.9h.01', 'M8 9a4 4 0 0 1 8 0z', '#CFD9E2'],
+    flacon: ['M9 9.5h6V19a2 2 0 0 1-2 2h-2a2 2 0 0 1-2-2z', '#DCCBF2', 'M12 6V3 M9 14h6', 'M10.3 6h3.4v3.5h-3.4z', '#FFFFFF'],
+    huile: ['M6 8.5 9 4.5h5v4h4V19a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2z', '#FBEEB0', '', 'M12 11.5c1.4 1.7 2.2 2.8 2.2 3.9a2.2 2.2 0 0 1-4.4 0c0-1.1.8-2.2 2.2-3.9z', '#F0C93A'],
+    miel: ['M6 9.5h12V18a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3z', '#FFCB52', 'M9.6 13.3l2.4-1.4 2.4 1.4v2.8L12 17.5l-2.4-1.4z', 'M5 6h14v3.5H5z', '#FFE7A6'],
+    confiture: ['M7 6.5h10a2 2 0 0 1 2 2V19a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V8.5a2 2 0 0 1 2-2z', '#F2A9A9', 'M8 3h8v3.5H8z', 'M9 11.5h6v4.5H9z', '#FFFFFF'],
+    bol: ['M3 11h18a9 9 0 0 1-18 0z', '#F8CFA9', 'M13.5 11l5.5-7'],
+    amande: ['M12 3c4 3.3 6 6.9 6 10.6 0 4-2.6 7.4-6 7.4s-6-3.4-6-7.4C6 9.9 8 6.3 12 3z', '#EBCBA4', 'M12 8.5V16 M9.4 11.5v3 M14.6 11.5v3'],
+    noisette: ['M6.2 11c.2 5 2.5 8.8 5.8 10 3.3-1.2 5.6-5 5.8-10z', '#DDB083', 'M12 4V2.5', 'M5 11a7 7 0 0 1 14 0z', '#B98562'],
+    noix: ['M12 3.5c4.6 0 8 3.7 8 8.5s-3.4 8.5-8 8.5S4 16.8 4 12s3.4-8.5 8-8.5z', '#DDBB93', 'M12 3.5v17 M8.2 8.5c1.4 1.1 1.4 2.4 0 3.5s-1.4 2.4 0 3.5 M15.8 8.5c-1.4 1.1-1.4 2.4 0 3.5s1.4 2.4 0 3.5'],
+    pistache: ['M12 3.5c3.8 2 6.2 5.2 6.2 8.7s-2.4 6.6-6.2 8.3c-3.8-1.7-6.2-4.8-6.2-8.3s2.4-6.7 6.2-8.7z', '#B9D67E', '', 'M12 3.5c-3.8 2-6.2 5.2-6.2 8.7s2.4 6.6 6.2 8.3c-1.5-2.5-2.2-5.2-2.2-8.3s.7-6 2.2-8.7z M12 3.5c3.8 2 6.2 5.2 6.2 8.7s-2.4 6.6-6.2 8.3c1.5-2.5 2.2-5.2 2.2-8.3s-.7-6-2.2-8.7z', '#F1E6CC'],
+    raisins: ['M6.4 10a2.6 2.6 0 1 0 5.2 0 2.6 2.6 0 1 0-5.2 0z M12.4 10a2.6 2.6 0 1 0 5.2 0 2.6 2.6 0 1 0-5.2 0z M9.4 15.2a2.6 2.6 0 1 0 5.2 0 2.6 2.6 0 1 0-5.2 0z', '#C9A2CE', 'M12 7.4V3.5 M12 4.6c1.2-.9 2.7-.9 3.9-.1'],
+    graines: ['M8 4.5c2.2 1.8 2.2 5.2 0 7-2.2-1.8-2.2-5.2 0-7z M16 6c2.2 1.8 2.2 5.2 0 7-2.2-1.8-2.2-5.2 0-7z M12 13c2.2 1.8 2.2 5.2 0 7-2.2-1.8-2.2-5.2 0-7z', '#EAD7A6'],
+    vanille: ['M16.8 13.2l1 2.1 2.3.3-1.7 1.6.4 2.3-2-1.1-2 1.1.4-2.3-1.7-1.6 2.3-.3z', '#FFE08A', 'M5 20.5C6 13.5 8 7.5 12 3.5 M8.5 20.5c1-4.5 2.6-8.3 5-11.5'],
+    pomme: ['M12 7.5c-1.6-1.4-4-1.8-5.8-.5C3.8 8.8 3.5 12.3 4.8 15.5 6 18.4 8.2 20.5 10 20.5c.8 0 1.3-.4 2-.4s1.2.4 2 .4c1.8 0 4-2.1 5.2-5 1.3-3.2 1-6.7-1.4-8.5-1.8-1.3-4.2-.9-5.8.5z', '#F4A9A0', 'M12 7.5c0-2 .9-3.6 2.8-4.3'],
+    poire: ['M12 6.5c-1.7 0-3 1.3-3 3 0 1.2-.6 2-1.5 3.2C6.5 14 6 15.2 6 16.5 6 19 8.7 21 12 21s6-2 6-4.5c0-1.3-.5-2.5-1.5-3.8-.9-1.2-1.5-2-1.5-3.2 0-1.7-1.3-3-3-3z', '#D9E8A6', 'M12 6.5V3.2 M12 3.8c1.1-.3 2.2.1 2.9 1'],
+    citron: ['M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z', '#FFE37A', 'M12 7.5v9 M8.1 9.75l7.8 4.5 M15.9 9.75l-7.8 4.5'],
+    fraise: ['M12 7.2c3.6 0 6.5 1.9 6.5 5.3 0 4-3.5 8-6.5 8.5-3-.5-6.5-4.5-6.5-8.5 0-3.4 2.9-5.3 6.5-5.3z', '#F29C9C', 'M12 7.2c-1-1.6-2.5-2.5-4.2-2.7 M12 7.2c1-1.6 2.5-2.5 4.2-2.7 M12 7.2V3.5 M9.5 12h.01 M14.5 12h.01 M12 15.5h.01'],
+    cerises: ['M4.5 16.5a3.5 3.5 0 1 0 7 0 3.5 3.5 0 1 0-7 0z M13.5 14.5a3.5 3.5 0 1 0 7 0 3.5 3.5 0 1 0-7 0z', '#EE8E8E', 'M8.3 13c.6-4 2.7-7.3 6.7-9.5 M16.8 11c-.2-3-.8-5.5-1.8-7.5 M15 3.5c1.7.1 3.2.8 4.3 2'],
+    sachet: ['M6.5 8h11l1 13h-13z', '#EBD5B0', 'M9 8V5.5a3 3 0 0 1 6 0V8'],
+    carton: ['M3.5 8.5h17v11a1.5 1.5 0 0 1-1.5 1.5H5a1.5 1.5 0 0 1-1.5-1.5z', '#E8CFA8', 'M3.5 8.5 6 4h12l2.5 4.5 M12 4v4.5 M9.5 13h5'],
+    defaut: ['M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z', '#F3E6CB', 'M3 7.5l9 4.5 9-4.5 M12 12v9']
+  };
+  LOGOS.epi = [ICONES.farine, '#F3C95F'];
+  // La première règle qui correspond gagne (noms sans accents, en minuscules)
+  var REGLES_LOGOS = [
+    [/croissant|brioche|viennoiserie|patisserie|pain au/, 'croissant'],
+    [/pepite|drops|palet|pistole/, 'pepites'],
+    [/chocolat.*blanc|ivoire/, 'chocoBlanc'],
+    [/chocolat.*lait|lacte/, 'chocoLait'],
+    [/chocolat|couverture|praline/, 'chocoNoir'],
+    [/cacao/, 'cacao'],
+    [/margarine/, 'margarine'],
+    [/beurre.*(tourage|plaque|feuilletage)/, 'plaque'],
+    [/beurre/, 'beurre'],
+    [/creme/, 'creme'],
+    [/fromage|mascarpone|emmental|comte/, 'fromage'],
+    [/lait.*poudre|poudre.*lait/, 'boiteLait'],
+    [/lait/, 'lait'],
+    [/jaune/, 'jaune'],
+    [/blancs? d|oeufs?.*blanc/, 'blancOeuf'],
+    [/oeufs?.*(liquide|bidon|brique)/, 'oeufLiquide'],
+    [/oeuf/, 'oeuf'],
+    [/\bble\b|cereale/, 'epi'],
+    [/sucre.*glace/, 'sucreGlace'],
+    [/cassonade|vergeoise|sucre.*(roux|brun|canne)/, 'cassonade'],
+    [/sucre.*(morceau|perle|grain)/, 'morceaux'],
+    [/sucre/, 'sucre'],
+    [/levain/, 'levain'],
+    [/levure.*(seche|chimique|sachet|instant)/, 'levureSeche'],
+    [/levure/, 'levure'],
+    [/huile|matieres? grasses?/, 'huile'],
+    [/miel/, 'miel'],
+    [/confiture|nappage|gelee|fourrage/, 'confiture'],
+    [/puree|compote/, 'bol'],
+    [/amande/, 'amande'],
+    [/noisette/, 'noisette'],
+    [/pistache/, 'pistache'],
+    [/noix|fruits? secs?|pecan/, 'noix'],
+    [/raisin/, 'raisins'],
+    [/graine|sesame|pavot|\blin\b|tournesol|courge/, 'graines'],
+    [/arome|extrait|fleur d'oranger|colorant/, 'flacon'],
+    [/vanille/, 'vanille'],
+    [/pomme/, 'pomme'],
+    [/poire/, 'poire'],
+    [/citron|orange|agrume/, 'citron'],
+    [/fraise|framboise|fruits? rouges?/, 'fraise'],
+    [/cerise|fruit/, 'cerises'],
+    [/\bsel\b|epice|cannelle/, 'sel'],
+    [/amidon|fecule|ameliorant|gluten|malt/, 'sac'],
+    [/emballage|carton|boite/, 'carton'],
+    [/sachet|sac a|papier/, 'sachet']
+  ];
+  // Les farines : un sac par céréale (couleur), avec le numéro du type écrit dessus (45, 65, 130…)
+  var TEINTES_FARINE = [[/seigle/, '#D9CEBC'], [/epeautre/, '#F3D98F'], [/sarrasin|ble noir/, '#CDC6BE'], [/mais/, '#FFE08A'], [/\briz\b/, '#FFFFFF'], [/chataigne/, '#DBB590'], [/complete?|integrale?|t ?1[15]0/, '#DFC29A']];
+  var EPI_DU_SAC = 'M12 13.8c-1.3 0-2-.7-2-2 1.3 0 2 .7 2 2z M12 13.8c1.3 0 2-.7 2-2-1.3 0-2 .7-2 2z M12 16.8c-1.3 0-2-.7-2-2 1.3 0 2 .7 2 2z M12 16.8c1.3 0 2-.7 2-2-1.3 0-2 .7-2 2z M12 18.6v-4.6';
+  function logoProduit(nom, taille) {
+    var n = String(nom || '').toLowerCase().replace(/œ/g, 'oe').normalize('NFD').replace(/[̀-ͯ]/g, '');
+    var cle = 'defaut', teinte = null, numero = null, i;
+    if (/farine|gruau/.test(n)) {
+      cle = 'sacFarine';
+      numero = (n.match(/\bt ?(\d{2,3})\b/) || [])[1] || null;
+      for (i = 0; i < TEINTES_FARINE.length; i++) if (TEINTES_FARINE[i][0].test(n)) { teinte = TEINTES_FARINE[i][1]; break; }
+    } else {
+      for (i = 0; i < REGLES_LOGOS.length; i++) if (REGLES_LOGOS[i][0].test(n)) { cle = REGLES_LOGOS[i][1]; break; }
+    }
+    var L = LOGOS[cle], ENCRE = '#141418';
+    var s = document.createElementNS(NS, 'svg');
+    var attrs = { width: taille || 30, height: taille || 30, viewBox: '0 0 24 24', fill: 'none', stroke: ENCRE, 'stroke-width': 1.7, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true', 'class': 'logo-produit', 'data-logo': cle + (numero ? '-' + numero : '') + (teinte ? '-' + teinte.slice(1) : '') };
+    Object.keys(attrs).forEach(function (k) { s.setAttribute(k, attrs[k]); });
+    function trace(d, remplissage, epaisseur) {
+      if (!d) return;
+      var p = document.createElementNS(NS, 'path');
+      p.setAttribute('d', d);
+      if (remplissage) p.setAttribute('fill', remplissage);
+      if (epaisseur) p.setAttribute('stroke-width', epaisseur);
+      s.appendChild(p);
+    }
+    trace(L[0], teinte || L[1]);
+    trace(L[3], L[4], 1.5);
+    trace(L[2]);
+    if (cle === 'sacFarine' && numero) {
+      var t = document.createElementNS(NS, 'text');
+      t.setAttribute('x', 12); t.setAttribute('y', numero.length > 2 ? 16.4 : 17.2); t.setAttribute('text-anchor', 'middle');
+      t.setAttribute('font-size', numero.length > 2 ? 7.2 : 9.6); t.setAttribute('font-weight', 800);
+      t.setAttribute('fill', ENCRE); t.setAttribute('stroke', 'none');
+      t.setAttribute('style', 'font-family:var(--font-titre);letter-spacing:-0.04em');
+      t.textContent = numero;
+      s.appendChild(t);
+    } else if (cle === 'sacFarine') {
+      trace(EPI_DU_SAC, ENCRE, 0.7);
+    }
+    return s;
+  }
+
   var FLECHE_HAUT = 'M7 17 17 7 M9 7h8v8';
   var FLECHE_BAS = 'm7 7 10 10 M17 9v8H9';
   var CHEVRON = 'm9 6 6 6-6 6';
@@ -2644,6 +2874,7 @@ body.a-defile .barre-haut { background: rgba(245, 241, 233, 0.95); border-bottom
   var RETOUR = 'm15 6-6 6 6 6';
   var ICONE_NEGO = 'M20 11.5a7.5 7.5 0 0 1-11.2 6.5L4.5 19.5l1.4-4A7.5 7.5 0 1 1 20 11.5z';
   var ICONE_CHANGER = 'M4 8h13 M14 4.5 17.5 8 14 11.5 M20 16H7 M10 12.5 6.5 16l3.5 3.5';
+  var ICONE_CHANGER = 'M4 8h13 M13.5 4.5 17 8l-3.5 3.5 M20 16H7 M10.5 12.5 7 16l3.5 3.5';
   var ICONE_GARDER = 'M12 20s-7-4.4-7-9.6A4 4 0 0 1 12 8a4 4 0 0 1 7 2.4C19 15.6 12 20 12 20z';
   var ICONE_ACTUALISER = 'M20 11a8 8 0 1 0-2.3 5.7 M20 4v7h-7';
   var ICONE_PHOTO = 'M4 9a2 2 0 0 1 2-2h1.6l1.2-1.8h6.4L16.4 7H18a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z M15.2 13a3.2 3.2 0 1 1-6.4 0 3.2 3.2 0 0 1 6.4 0z';
@@ -2761,7 +2992,6 @@ body.a-defile .barre-haut { background: rgba(245, 241, 233, 0.95); border-bottom
         { cle: 'oeufs', libelle: 'Œufs', mois: 'octobre 2026', evolution_3_mois: 8.2, evolution_1_an: -5.8, tendance: 'hausse' },
         { cle: 'citrons', libelle: 'Citrons', mois: 'novembre 2026', evolution_3_mois: -7, evolution_1_an: -4.9, tendance: 'baisse', prix_kg: 3.87, prix_libelle: 'prix moyen en magasin' }
       ],
-      reperes: [{ libelle: 'Baguette, prix moyen de vente en France', prix_kg: 4.13, mois: 'novembre 2026' }],
       sources: 'INSEE (indices et prix moyens, mise à jour mensuelle), BCE pour le taux euro-dollar'
     }
   };
@@ -2799,7 +3029,6 @@ body.a-defile .barre-haut { background: rgba(245, 241, 233, 0.95); border-bottom
     etat.corrections = {};
     etat.dates = {};
     etat.resultats = {};
-    etat.changer = {};
     libererApercus();
     etat.majA = new Date();
     recommencerScan();
@@ -2865,30 +3094,253 @@ body.a-defile .barre-haut { background: rgba(245, 241, 233, 0.95); border-bottom
     if (!CLE) { etat.acces = true; afficher({ navigation: true }); return; }
     etat.chargement = true;
     if (!silencieux) { etat.erreur = null; afficher(); }
-    appeler(API, { cache: 'no-store' })
+    // Sans réponse au bout de 20 s, on abandonne cet appel : sinon plus rien ne se met à jour tant que la page reste ouverte
+    var coupeCircuit = window.AbortController ? new AbortController() : null;
+    var minuteurCoupe = coupeCircuit ? setTimeout(function () { coupeCircuit.abort(); }, 20000) : null;
+    appeler(API, coupeCircuit ? { cache: 'no-store', signal: coupeCircuit.signal } : { cache: 'no-store' })
       .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
       .then(function (d) {
         if (d && d.acces_refuse) { etat.acces = true; etat.donnees = null; return; }
         etat.acces = false; etat.donnees = d; etat.erreur = null; etat.majA = new Date();
+        noterHeureServeur(d);
       })
       .catch(function (e) {
         if (e && e.message === 'cle') return;
         etat.erreur = 'Impossible de joindre Mercuriale. Vérifiez la connexion, puis réessayez.';
       })
       .then(function () {
+        clearTimeout(minuteurCoupe);
         etat.chargement = false;
         afficher({ silencieux: !!silencieux });
+        suiviVerifier();
       });
   }
 
-  function attendreDuNouveau() { etat.attenteJusqua = Date.now() + 3 * 60 * 1000; }
-  (function boucle() {
+  // Après un envoi ou une validation, Aujourd'hui regarde toutes les 10 s pendant 3 minutes, et dès maintenant :
+  // avant, le minuteur d'une minute déjà lancé devait d'abord finir, d'où jusqu'à une minute sans rien voir arriver.
+  var minuteurBoucle = null;
+  function attendreDuNouveau() { etat.attenteJusqua = Date.now() + 3 * 60 * 1000; boucle(); }
+  function boucle() {
+    clearTimeout(minuteurBoucle);
     var actif = Date.now() < etat.attenteJusqua;
-    setTimeout(function () {
-      if (!MODE_DEMO && !document.hidden && route().nom === 'aujourdhui') charger(true);
+    minuteurBoucle = setTimeout(function () {
+      if (!MODE_DEMO && !document.hidden && route().nom === 'aujourdhui' && !suiviActif()) charger(true); // pendant un suivi, c'est lui qui interroge
       boucle();
     }, actif ? 10000 : 60000);
-  })();
+  }
+  boucle();
+
+  // ---------- Suivi de la lecture après un envoi (écran « C'est envoyé ») ----------
+  // L'écran ne promet plus une durée sans regarder : il va voir, puis il dit ce que Mercuriale a fait du document.
+  // Mercuriale range chaque résultat dans la même table, avec un numéro qui grandit : une lecture à valider,
+  // ou un message « déjà enregistré » / « lecture impossible ». Le résultat de cet envoi est donc la première
+  // ligne apparue après lui (numéro plus grand, heure de réception postérieure à l'envoi).
+  var SUIVI_RYTHME = [2000, 3000, 3000, 4000, 4000, 5000, 6000, 8000, 10000, 15000, 20000, 20000, 25000, 25000, 30000]; // 3 minutes en tout
+  function noterHeureServeur(d) {
+    var t = d && d.genere_le ? Date.parse(d.genere_le) : NaN;
+    if (!isNaN(t)) etat.decalageServeur = t - Date.now();
+  }
+  function plusGrandNumero(d) {
+    var max = 0;
+    if (!d) return max;
+    [d.a_valider, d.infos, d.resume_semaine ? [d.resume_semaine] : null].forEach(function (liste) {
+      (liste || []).forEach(function (x) { var n = Number(x && x.id); if (n > max) max = n; });
+    });
+    return max;
+  }
+  var dernierSuivi = null; // l'envoi d'avant, tant qu'on n'a pas vu son résultat
+  function suiviCreer(nom) {
+    var avant = (dernierSuivi && !dernierSuivi.resultat && !dernierSuivi.abandonne) ? dernierSuivi : null;
+    var sv = {
+      debut: Date.now(), numeroAvant: plusGrandNumero(etat.donnees), nom: nom, avant: avant,
+      // Heure de l'envoi à l'horloge du serveur, figée ici : si l'horloge du téléphone bouge ensuite, le repère ne bouge pas.
+      // 5 s de marge : les deux horloges ne sont jamais parfaitement d'accord.
+      seuil: typeof etat.decalageServeur === 'number' ? Date.now() + etat.decalageServeur - 5000 : null,
+      jusqua: 0, tours: 0, resultat: null, long: false, abandonne: false, minuteur: null
+    };
+    dernierSuivi = sv;
+    return sv;
+  }
+  // Un suivi interroge-t-il Mercuriale en ce moment ? (la boucle d'Aujourd'hui lui laisse alors la main)
+  function suiviActif() {
+    var s = etat.scan, sv = s && s.suivi;
+    return !!(sv && !sv.resultat && !sv.long && sv.jusqua > 0 && s.statut === 'envoye');
+  }
+  // Noms de fichiers : Mercuriale garde le nom envoyé. On ne rejette une ligne que si son nom est clairement un autre.
+  function nomNet(n) {
+    n = String(n || '').trim().toLowerCase();
+    return n.normalize ? n.normalize('NFC') : n;
+  }
+  function memeNom(a, b) { return !!a && !!b && nomNet(a) === nomNet(b); }
+  function nomsDifferents(a, b) {
+    if (!a || !b || memeNom(a, b)) return false;
+    var x = nomNet(a).replace(/[^a-z0-9]/g, ''), y = nomNet(b).replace(/[^a-z0-9]/g, '');
+    if (!x || !y) return false;
+    // Tolérance pour les accents mal transmis : « valle » et « vallee » restent le même nom
+    function dans(petit, grand) {
+      var i = 0;
+      for (var j = 0; j < grand.length && i < petit.length; j++) if (grand.charAt(j) === petit.charAt(i)) i++;
+      return i === petit.length;
+    }
+    return !dans(x, y) && !dans(y, x);
+  }
+  // Le message « lecture impossible » cite le nom du fichier entre guillemets
+  function nomCite(message) {
+    var m = /«\s*(.+?)\s*»/.exec(String(message || ''));
+    return m && m[1] !== 'le document' ? m[1] : '';
+  }
+  // Les lignes apparues après cet envoi, de la plus ancienne à la plus récente
+  function suiviLignes(sv, d) {
+    function apresEnvoi(x) {
+      if (!x || !(Number(x.id) > sv.numeroAvant)) return false;
+      var t = x.recu_le ? Date.parse(x.recu_le) : NaN;
+      return sv.seuil === null || isNaN(t) || t >= sv.seuil;
+    }
+    var lignes = [];
+    (d.a_valider || []).forEach(function (v) {
+      if (apresEnvoi(v) && v.source !== 'email') lignes.push({ genre: 'valider', id: v.id, doc: v, nom: v.nom_fichier || '' });
+    });
+    (d.infos || []).forEach(function (m) {
+      if (apresEnvoi(m)) lignes.push({ genre: (m.genre === 'doublon' || m.genre === 'illisible') ? m.genre : 'message', id: m.id, message: m.message || '', nom: m.genre === 'illisible' ? nomCite(m.message) : '' });
+    });
+    lignes = lignes.filter(function (x) { return !nomsDifferents(x.nom, sv.nom); }); // le document d'un autre envoi ou d'un autre appareil
+    lignes.sort(function (a, b) { return Number(a.id) - Number(b.id); });
+    return lignes;
+  }
+  function suiviChercher(sv, d) {
+    if (!sv || !d) return null;
+    // L'envoi d'avant n'a pas encore son résultat : il arrive lui aussi, et ne doit pas être pris pour celui-ci.
+    var av = sv.avant;
+    if (av && !av.resultat && !av.abandonne) {
+      if (Math.abs(Date.now() - av.debut) > 90000) av.abandonne = true; // une lecture ne dure pas une minute et demie : on ne l'attend plus
+      else av.resultat = suiviChercher(av, d);
+    }
+    var pris = {};
+    for (var o = sv.avant; o; o = o.avant) if (o.resultat) pris[o.resultat.id] = true;
+    var lignes = suiviLignes(sv, d).filter(function (x) { return !pris[x.id]; });
+    if (!lignes.length) return null;
+    var memes = lignes.filter(function (x) { return memeNom(x.nom, sv.nom); });
+    if (av && !av.resultat && !av.abandonne) {
+      // On ne prend que ce qui porte ce nom-ci, et seulement si l'envoi d'avant portait un autre nom ; sinon on attend
+      return (memes.length && !memeNom(av.nom, sv.nom)) ? memes[0] : null;
+    }
+    return memes[0] || lignes[0];
+  }
+  function suiviAnnonce(r) {
+    if (r.genre === 'valider') return 'Lecture terminée. ' + suiviResumeDoc(r.doc) + (estSuspect(r.doc) ? ' Document suspect.' : '') + ' À vous de valider.';
+    if (r.genre === 'illisible') return 'Lecture impossible. ' + (r.message || '');
+    if (r.genre === 'doublon') return 'Document déjà reçu. ' + (r.message || '');
+    return r.message || 'Message de Mercuriale.';
+  }
+  function suiviResumeDoc(v) {
+    if (!v) return 'Document lu.';
+    var texte = (v.type_document === 'facture' ? 'Facture' : 'Tarif') + (v.fournisseur ? ' ' + v.fournisseur : '');
+    if (v.nb_lignes) texte += ', ' + v.nb_lignes + ' ligne' + (v.nb_lignes > 1 ? 's' : '');
+    if (v.nb_doutes) texte += ', dont ' + v.nb_doutes + ' à vérifier';
+    texte += '.';
+    if (!estSuspect(v) && v.qualite_image && v.qualite_image !== 'nette') texte += ' Photo floue : vérifiez bien.';
+    return texte;
+  }
+  function suiviConclure(sv, r) {
+    if (!sv || !r) return;
+    sv.resultat = r; sv.long = false;
+    clearTimeout(sv.minuteur);
+    // Le résultat est là : pour cet envoi, Aujourd'hui n'a plus besoin de regarder toutes les 10 s.
+    // On rend la main à une attente plus ancienne encore en cours (par exemple après une validation).
+    if (etat.attenteJusqua === sv.attente) etat.attenteJusqua = sv.attenteAvant > Date.now() ? sv.attenteAvant : 0;
+    if (etat.scan.suivi !== sv) return;
+    majScanEnvoye(true);
+    if (route().nom === 'scanner' && !etat.acces) annoncer(suiviAnnonce(r));
+  }
+  // Appelée après chaque lecture des données, d'où qu'elle vienne (suivi, retour sur l'onglet, écran Aujourd'hui)
+  function suiviVerifier() {
+    var s = etat.scan, sv = s.suivi;
+    if (MODE_DEMO || !sv || sv.resultat || s.statut !== 'envoye') return;
+    suiviConclure(sv, suiviChercher(sv, etat.donnees));
+  }
+  function suiviAttendre(sv) {
+    clearTimeout(sv.minuteur);
+    sv.minuteur = setTimeout(function () {
+      if (etat.scan.suivi !== sv || sv.resultat || etat.scan.statut !== 'envoye') return; // autre document choisi, ou résultat connu
+      if (etat.acces) { sv.long = true; return; } // clé refusée : au retour, l'écran proposera « Regarder à nouveau »
+      // Trois minutes, ou tous les essais faits (si l'horloge du téléphone a reculé entre-temps)
+      if (Date.now() >= sv.jusqua || sv.tours >= SUIVI_RYTHME.length) {
+        sv.long = true;
+        majScanEnvoye(false);
+        if (route().nom === 'scanner' && !document.hidden) annoncer('La lecture est plus longue que d\'habitude. Le résultat s\'affichera dans Aujourd\'hui.');
+        return;
+      }
+      // On n'interroge Mercuriale que si on regarde le Scanner ou Aujourd'hui (là où le résultat s'affiche)
+      var ici = route().nom;
+      if (!document.hidden && (ici === 'scanner' || ici === 'aujourdhui')) { sv.tours++; charger(true); }
+      suiviAttendre(sv);
+    }, SUIVI_RYTHME[Math.min(sv.tours, SUIVI_RYTHME.length - 1)]);
+  }
+  function suiviLancer(sv) {
+    if (!sv) return;
+    sv.jusqua = Date.now() + 3 * 60 * 1000; sv.tours = 0; sv.long = false;
+    suiviAttendre(sv);
+  }
+  // Bouton « Regarder à nouveau », quand la lecture a dépassé trois minutes
+  function suiviRegarder() {
+    var sv = etat.scan.suivi;
+    if (!sv || sv.resultat) return;
+    sv.long = false; sv.tours = 5; sv.jusqua = Date.now() + 60 * 1000;
+    majScanEnvoye(false);
+    annoncer('Mercuriale regarde à nouveau.');
+    charger(true);
+    suiviAttendre(sv);
+  }
+  // Mode démo : le document est ajouté tout de suite, la lecture est jouée en une seconde et demie
+  function suiviDemo(sv) {
+    if (!sv) return;
+    var liste = (etat.donnees && etat.donnees.a_valider) || [];
+    var doc = liste[liste.length - 1];
+    sv.jusqua = Date.now() + 60 * 1000;
+    sv.minuteur = setTimeout(function () {
+      if (doc) suiviConclure(sv, { genre: 'valider', id: doc.id, doc: doc });
+    }, 1500);
+  }
+  // Redessine seulement le bloc « C'est envoyé », sans toucher au reste de l'écran ni perdre le focus
+  function majScanEnvoye(anime) {
+    var s = etat.scan;
+    if (etat.acces || etat.sheet || s.statut !== 'envoye' || route().nom !== 'scanner') return;
+    var zone = ecran.querySelector('.scanner-col');
+    if (!zone) return;
+    var actif = document.activeElement;
+    var dedans = !!(actif && zone.contains(actif));
+    var cle = dedans ? actif.getAttribute('data-focus') : null;
+    zone.replaceChildren();
+    ajouter(zone, blocScanEnvoye(s, !!anime));
+    if (dedans) {
+      var cible = cle ? zone.querySelector('[data-focus="' + cle + '"]') : null;
+      if (!cible) { cible = zone.querySelector('h2'); if (cible) cible.setAttribute('tabindex', '-1'); }
+      if (cible) cible.focus({ preventScroll: true });
+    }
+    // Les boutons ont pu changer ou bouger : 0,7 s pendant lesquelles un doigt déjà lancé ne déclenche rien
+    zone.classList.add('garde');
+    clearTimeout(minuteurGarde);
+    minuteurGarde = setTimeout(function () {
+      var z = ecran.querySelector('.scanner-col');
+      if (z) z.classList.remove('garde');
+    }, 700);
+    // Sur un petit écran, le bouton à toucher ne doit pas arriver sous la barre du bas
+    var principal = anime ? zone.querySelector('.btn-principal') : null;
+    if (principal) {
+      // Le bouton est en train d'arriver (il glisse) : on mesure sa place finale, pas sa place du moment
+      var glisse = 0;
+      try { glisse = new DOMMatrixReadOnly(getComputedStyle(principal).transform).m42 || 0; } catch (e) { glisse = 0; }
+      var bas = principal.getBoundingClientRect().bottom - glisse;
+      var limite = window.innerHeight - (parseFloat(document.documentElement.style.scrollPaddingBottom) || 0);
+      // … sans jamais cacher le titre du résultat : on doit d'abord voir ce qui s'est passé
+      var tete = zone.querySelector('.resultat-tete');
+      var place = tete ? Math.floor(tete.getBoundingClientRect().top - (parseFloat(document.documentElement.style.scrollPaddingTop) || 0) - 8) : 0;
+      var defile = Math.min(Math.ceil(bas - limite), place);
+      if (defile > 0) window.scrollBy({ top: defile, behavior: REDUIT.matches ? 'auto' : 'smooth' });
+    }
+    finitions();
+  }
+  var minuteurGarde = null;
 
   // ---------- Actions serveur (Décision, Validation, Aperçu, Envoi) ----------
   function envoyerDecision(alerte, choix, bouton, changer) {
@@ -2905,7 +3357,6 @@ body.a-defile .barre-haut { background: rgba(245, 241, 233, 0.95); border-bottom
         demoRecalculerSemaine();
         etat.donnees = cloner(demoData);
         etat.resultats[alerte.id] = { choix: choix, alerte: alerte };
-        delete etat.changer[alerte.id];
         etat.copie = false;
         afficher({ navigation: true });
         annoncer('Décision enregistrée : ' + choix);
@@ -2932,7 +3383,6 @@ body.a-defile .barre-haut { background: rgba(245, 241, 233, 0.95); border-bottom
           return;
         }
         etat.resultats[alerte.id] = { choix: choix, alerte: alerte };
-        delete etat.changer[alerte.id];
         etat.copie = false;
         afficher({ navigation: true });
         annoncer('Décision enregistrée.');
@@ -3352,10 +3802,22 @@ body.a-defile .barre-haut { background: rgba(245, 241, 233, 0.95); border-bottom
       ? 'Hausses cette semaine : +' + eur0(s.hausse_mensuelle) + '/mois (' + listeNaturelle(s.produits).toLowerCase() + ').'
       : 'Aucune hausse cette semaine.';
 
-    var texteChiffre = eur0(gagner);
-    var chiffreEl = gagner > 0
+    // « Prix stables » seulement quand rien ne monte. Une hausse déjà décidée reste une hausse : on la montre.
+    var hausseMois = Number(s.hausse_mensuelle) || 0;
+    var enHausse = (d.prix || []).filter(function (p) { return Number(p.variation_pct) > 0; });
+    var mode = gagner > 0 ? 'gagner' : hausseMois > 0 ? 'hausses' : enHausse.length ? 'enHausse' : 'stables';
+    var suite = nbDec > 0 ? 'Vos alertes sont juste en dessous.' : 'Rien à décider pour l\'instant.';
+    var detail = mode === 'gagner' ? hausses
+      : mode === 'hausses' ? (s.produits && s.produits.length ? listeNaturelle(s.produits) + '. ' : '') + suite
+      : mode === 'enHausse' ? listeNaturelle(enHausse.slice(0, 3).map(function (p) { return p.produit; })) + (enHausse.length > 3 ? ' et ' + (enHausse.length - 3) + ' autre' + (enHausse.length > 4 ? 's' : '') : '') + ', depuis la facture d\'avant. ' + suite
+      : 'Aucune hausse, rien à négocier. Mercuriale surveille chaque nouvelle facture.';
+
+    var texteChiffre = mode === 'hausses' ? '+' + eur0(hausseMois) : eur0(gagner);
+    var chiffreEl = mode === 'gagner' || mode === 'hausses'
       ? el('span', { classe: 'hero-chiffre', 'data-long': texteChiffre.length > 8 ? 'l' : 'c', texte: texteChiffre })
-      : el('span', { classe: 'hero-chiffre mots' }, 'Prix ', el('em', { texte: 'stables' }));
+      : mode === 'enHausse'
+        ? el('span', { classe: 'hero-chiffre mots' }, enHausse.length + ' prix ', el('em', { texte: 'en hausse' }))
+        : el('span', { classe: 'hero-chiffre mots' }, 'Prix ', el('em', { texte: 'stables' }));
     if (gagner > 0 && doitAnimer && !REDUIT.matches) {
       chiffreEl.textContent = eur0(depart || 0);
       setTimeout(function () { if (chiffreEl.isConnected) animerCompteur(chiffreEl, gagner, depart || 0); }, entreeFaite ? 20 : 240);
@@ -3379,14 +3841,14 @@ body.a-defile .barre-haut { background: rgba(245, 241, 233, 0.95); border-bottom
         nbDec + ' à décider'));
     }
 
-    return el('section', { classe: 'carte-hero' + (gagner > 0 ? '' : ' calme'), 'aria-label': 'Résumé des prix' },
+    return el('section', { classe: 'carte-hero' + (mode === 'gagner' || mode === 'hausses' ? '' : ' calme'), 'data-mode': mode, 'aria-label': 'Résumé des prix' },
       el('span', { classe: 'hero-braise', 'aria-hidden': 'true' }),
       el('span', { classe: 'hero-eclat', 'aria-hidden': 'true' }),
-      el('span', { classe: 'hero-label', texte: gagner > 0 ? 'À gagner en agissant sur vos alertes' : 'Vos prix fournisseurs' }),
+      el('span', { classe: 'hero-label', texte: mode === 'gagner' ? 'À gagner en agissant sur vos alertes' : mode === 'hausses' ? 'Hausses cette semaine' : 'Vos prix fournisseurs' }),
       el('div', { classe: 'hero-valeur' },
         chiffreEl,
-        gagner > 0 ? el('span', { classe: 'hero-unite', texte: 'par mois' }) : null),
-      el('p', { classe: 'hero-detail', texte: gagner > 0 ? hausses : 'Aucune hausse, rien à négocier. Mercuriale surveille chaque nouvelle facture.' }),
+        mode === 'gagner' || mode === 'hausses' ? el('span', { classe: 'hero-unite', texte: 'par mois' }) : null),
+      el('p', { classe: 'hero-detail', texte: detail }),
       raccourcis.length ? el('div', { classe: 'hero-raccourcis' }, raccourcis) : null);
   }
 
@@ -3435,19 +3897,20 @@ body.a-defile .barre-haut { background: rgba(245, 241, 233, 0.95); border-bottom
         el('h2', { texte: 'À décider' }),
         liste.length ? el('span', { classe: 'compteur', texte: liste.length + ' alerte' + (liste.length > 1 ? 's' : '') }) : null),
       el('div', { classe: 'carte liste' }, liste.length ? liste.map(function (a) {
-        return el('a', {
+        return [el('a', {
           classe: 'rang',
           href: '#/decision/' + a.id,
           onclick: function () { etat.origineRetour = '#/'; }
         },
-          el('span', { classe: 'tuile beurre', 'aria-hidden': 'true' }, icone(iconeProduit(a.produit), 21, '#141418')),
+          el('span', { classe: 'tuile beurre', 'aria-hidden': 'true' }, logoProduit(a.produit)),
           el('span', { classe: 'rang-corps' },
             el('span', { classe: 'rang-ligne1' },
               el('span', { classe: 'rang-titre', texte: sansOrphelin(a.produit) }),
               pastilleAlerte(a)),
             el('span', { classe: 'rang-ligne2' },
               el('span', { classe: 'rang-sous', texte: sousTitreAlerte(a) }))),
-          icone(CHEVRON, 17, '#666570', 2.3));
+          icone(CHEVRON, 17, '#666570', 2.3)),
+          actionsDirectes({ alerte: a, id: a.id, choix: null }, '#/')];
       }) : el('div', { classe: 'vide', texte: 'Rien à décider pour l\'instant. Scannez une facture pour mettre vos prix à jour.' })));
   }
 
@@ -3570,9 +4033,18 @@ body.a-defile .barre-haut { background: rgba(245, 241, 233, 0.95); border-bottom
       el('b', { style: n >= 1 ? 'color:var(--framboise)' : n <= -1 ? 'color:var(--pistache)' : '', texte: signe(n) }));
   }
 
+  // « +1,10 €/kg » : l'écart entre l'ancien et le nouveau prix d'une alerte
+  function ecartEnEuros(a) {
+    if (a.ancien_prix === null || a.ancien_prix === undefined) return null;
+    var e = Number(a.nouveau_prix) - Number(a.ancien_prix);
+    return Math.abs(e) >= 0.005 ? (e > 0 ? '+' : '−') + eur(Math.abs(e)) + '/' + unite(a.unite) : null;
+  }
+
   function blocMarcheDecision(a, hausse) {
     var m = a.marche_france;
     if (!m) return null;
+    var baisse = Number(a.variation_pct) < 0;
+    var enEuros = ecartEnEuros(a);
     var r = a.marche_au_rythme;
     var u = unite(a.unite);
     var evoComparable = r ? Number(r.evolution_marche) : Number(m.evolution_3_mois);
@@ -3582,6 +4054,7 @@ body.a-defile .barre-haut { background: rgba(245, 241, 233, 0.95); border-bottom
     var phrases = [];
     if (hausse && ecartFort) phrases.push('Sur une durée comparable, le marché a bougé de ' + signe(evoComparable) + ', ' + court(a.fournisseur) + ' de ' + signe(a.variation_pct) + '. L\'écart n\'est pas expliqué par le marché : c\'est un argument pour négocier.');
     else if (hausse) phrases.push('Cette hausse suit à peu près le marché (' + signe(evoComparable) + ' ' + periode + ').');
+    else if (baisse) phrases.push('Votre prix a baissé de ' + signe(a.variation_pct).replace('−', '') + '. Le marché est à ' + signe(evoComparable) + ' ' + periode + '.');
     else phrases.push('Votre prix est stable. Le marché est à ' + signe(evoComparable) + ' ' + periode + '.');
 
     var am = m.amont;
@@ -3643,10 +4116,12 @@ body.a-defile .barre-haut { background: rgba(245, 241, 233, 0.95); border-bottom
         el('span', { texte: 'INSEE · ' + m.mois })),
       el('div', { classe: 'marche-duo' },
         el('div', { classe: 'marche-case' + (hausse ? ' hausse' : '') },
-          el('span', { classe: 'chiffre', style: hausse ? 'color:var(--framboise)' : '', texte: hausse ? signe(a.variation_pct) : 'stable' }),
+          el('span', { classe: 'chiffre', style: hausse ? 'color:var(--framboise)' : baisse ? 'color:var(--pistache)' : '', texte: hausse || baisse ? signe(a.variation_pct) : 'stable' }),
+          (hausse || baisse) && enEuros ? el('span', { classe: 'chiffre-euros', texte: enEuros }) : null,
           el('span', { classe: 'legende', texte: 'chez ' + court(a.fournisseur) + (a.date_ancien_prix ? ', depuis ' + moisDe(a.date_ancien_prix) : '') })),
         el('div', { classe: 'marche-case' + (evoComparable >= 1 ? ' hausse' : evoComparable <= -1 ? ' baisse' : '') },
           el('span', { classe: 'chiffre', style: evoComparable >= 1 ? 'color:var(--framboise)' : evoComparable <= -1 ? 'color:var(--pistache)' : '', texte: signe(evoComparable) }),
+          r && Number(r.prix_kg) > 0 ? el('span', { classe: 'chiffre-euros', texte: '≈ ' + prixU(r.prix_kg, a.unite) }) : null,
           el('span', { classe: 'legende', texte: 'le marché, ' + periode }))),
       el('p', { classe: 'marche-verdict', texte: phrases.join(' ') }),
       accord);
@@ -3679,15 +4154,22 @@ body.a-defile .barre-haut { background: rgba(245, 241, 233, 0.95); border-bottom
       btnCopier);
   }
 
-  function ecranDecision(id) {
+  function ecranDecision(id, veutChanger) {
     var d = etat.donnees;
     var resultat = etat.resultats[id];
     var a = resultat ? resultat.alerte : (d && (d.a_decider || []).filter(function (x) { return String(x.id) === String(id); })[0]);
     var decidee = !resultat && !a && d ? (d.decisions || []).filter(function (x) { return String(x.alerte_id) === String(id) && x.alerte; })[0] : null;
     if (decidee) a = decidee.alerte;
 
-    var retourHref = etat.origineRetour || '#/';
-    var retour = el('a', { classe: 'bouton-rond', href: retourHref, 'aria-label': 'Retour' }, icone(RETOUR, 21, '#141418', 2.4));
+    // « Changer d'avis » est une étape à part (#/decision/<id>/changer) : la flèche, comme le retour du téléphone,
+    // ramène à la décision prise. Un faux clic se rattrape, et rien n'est gardé en mémoire d'une visite à l'autre.
+    var changer = !!(decidee && veutChanger);
+    var retourHref = changer ? '#/decision/' + id : (etat.origineRetour || '#/');
+    var retour = el('a', {
+      classe: 'bouton-rond', href: retourHref, 'aria-label': changer ? 'Retour à votre décision' : 'Retour',
+      // Venu par le bouton « Changer d'avis » : la flèche défait cette étape, pour que le retour du téléphone ne ramène pas ensuite sur les choix
+      onclick: changer ? function (e) { if (etat.venuDeDecision === String(id)) { e.preventDefault(); history.back(); } } : null
+    }, icone(RETOUR, 21, '#141418', 2.4));
 
     if (!d && !resultat) return { contenu: [el('div', { classe: 'barre-haut' }, retour), squelettes(2, false)], pied: null };
     if (!a) {
@@ -3704,7 +4186,10 @@ body.a-defile .barre-haut { background: rgba(245, 241, 233, 0.95); border-bottom
     var u = unite(a.unite);
     var hausse = Number(a.variation_pct) > 0 && Number(a.impact_mensuel) > 0;
     var ailleurs = a.fournisseur_moins_cher && Number(a.ecart_pct) > 0;
-    var changer = !!(decidee && etat.changer[id]);
+    // Le prix monte dès que le % est positif, même si l'on ne sait pas encore ce que ça pèse par mois
+    var monte = Number(a.variation_pct) > 0;
+    var avant = a.ancien_prix === null || a.ancien_prix === undefined ? null : Number(a.ancien_prix);
+    var ecartEuros = ecartEnEuros(a);
 
     var barre = el('div', { classe: 'barre-haut' },
       retour,
@@ -3718,10 +4203,12 @@ body.a-defile .barre-haut { background: rgba(245, 241, 233, 0.95); border-bottom
       el('div', { style: 'display:flex;flex-direction:column;gap:4px' },
         el('div', { style: 'display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px' },
           el('p', { classe: 'prix-geant' }, nb(Number(a.nouveau_prix).toFixed(2)) + '\u00A0€', el('small', { texte: '/' + u })),
-          hausse
-            ? el('span', { classe: 'pastille hausse', style: 'font-size:15px;padding:6px 12px' }, icone(FLECHE_HAUT, 15, '#B51B4C', 2.6), '+' + nb(a.variation_pct) + '\u00A0%')
-            : el('span', { classe: 'pastille neutre', texte: 'Prix stable' })),
-        hausse ? el('span', { classe: 'rang-sous', texte: nb(Number(a.ancien_prix).toFixed(2)) + '\u00A0€/' + u + ' ' + moisDe(a.date_ancien_prix) }) : null));
+          monte
+            ? el('span', { classe: 'pastille hausse', style: 'font-size:15px;padding:6px 12px' }, icone(FLECHE_HAUT, 15, '#B51B4C', 2.6), '+' + nb(a.variation_pct) + '\u00A0%' + (ecartEuros ? ' · ' + ecartEuros : ''))
+            : Number(a.variation_pct) < 0
+              ? el('span', { classe: 'pastille baisse', texte: signe(a.variation_pct) + (ecartEuros ? ' · ' + ecartEuros : '') })
+              : el('span', { classe: 'pastille neutre', texte: 'Prix stable' })),
+        avant !== null && Number(a.variation_pct) !== 0 ? el('span', { classe: 'rang-sous', texte: nb(avant.toFixed(2)) + '\u00A0€/' + u + ' ' + moisDe(a.date_ancien_prix) }) : null));
 
     if (hausse) {
       cartePrix.appendChild(el('div', { classe: 'separe', style: 'display:flex;flex-direction:column;gap:2px' },
@@ -3787,7 +4274,7 @@ body.a-defile .barre-haut { background: rgba(245, 241, 233, 0.95); border-bottom
       var suiteDeja = el('div', { classe: 'suite-decision' },
         el('button', {
           type: 'button', classe: negoDeja ? 'btn-texte' : 'btn btn-plein', 'data-focus': 'changer-avis',
-          onclick: function () { etat.changer[id] = true; afficher(); window.scrollTo(0, 0); }
+          onclick: function () { etat.venuDeDecision = String(id); location.hash = '#/decision/' + id + '/changer'; }
         }, 'Changer d\'avis'));
       var piedDeja = negoDeja ? el('div', { classe: 'pied-action-interne' }, boutonsPartageMessage(a)) : null;
 
@@ -3795,24 +4282,27 @@ body.a-defile .barre-haut { background: rgba(245, 241, 233, 0.95); border-bottom
     }
 
     // Cas 3 : Alerte à décider (ou changement d'avis)
-    var blocMarche = blocMarcheDecision(a, hausse);
+    var blocMarche = blocMarcheDecision(a, monte);
     var blocDoutes = a.doutes ? el('div', { id: 'bloc-doutes', classe: 'encadre-info' },
       el('span', { classe: 'encadre-info-titre' }, icone(ICONE_INFO, 15, 'currentColor'), 'À savoir avant de changer'),
       el('p', { classe: 'encadre-info-msg', texte: a.doutes })) : null;
     var blocSources = a.sources ? el('p', { classe: 'note-bas', texte: 'Sources : ' + a.sources }) : null;
     var zoneErr = el('div', { classe: 'bandeau-danger', role: 'alert', 'data-erreur': true, hidden: true });
 
+    // Changement d'avis : une ligne rappelle la décision en cours (sinon l'écran ressemble à une alerte neuve)
+    var rappelChanger = changer ? el('p', { classe: 'rang-sous rappel-changer', texte: 'Vous changez d\'avis. Décision actuelle : '
+      + (decidee.choix === 'Négocier' ? 'négocier avec ' + court(a.fournisseur) : decidee.choix === 'Garder' ? 'garder ' + court(a.fournisseur) : 'passer chez ' + court(a.fournisseur_moins_cher || 'un autre fournisseur')) + '.' }) : null;
     var corpsPrincipal = !estMobile()
-      ? [barre, zoneErr, el('div', { classe: 'grille-decision' },
+      ? [barre, zoneErr, rappelChanger, el('div', { classe: 'grille-decision' },
           el('div', { classe: 'grille-col' }, cartePrix, blocDoutes, blocSources),
           el('div', { classe: 'grille-col' }, blocMarche))]
-      : [barre, zoneErr, cartePrix, blocMarche, blocDoutes, blocSources];
+      : [barre, zoneErr, rappelChanger, cartePrix, blocMarche, blocDoutes, blocSources];
 
     // Pied d'action fixe, le plus court possible : les doutes s'affichent au moment où l'on choisit de changer
     var piedInterne = el('div', { classe: 'pied-action-interne' });
 
     var btnNego = el('button', {
-      type: 'button', classe: 'btn btn-principal btn-plein btn-double-ligne',
+      type: 'button', classe: 'btn btn-principal btn-plein btn-double-ligne', 'data-choix': 'negocier',
       onclick: function (e) { envoyerDecision(a, 'Négocier', e.currentTarget, changer); }
     },
       el('span', { classe: 'btn-ligne' }, icone(ICONE_NEGO, 20, '#141418'), 'Négocier avec ' + court(a.fournisseur)),
@@ -3823,26 +4313,22 @@ body.a-defile .barre-haut { background: rgba(245, 241, 233, 0.95); border-bottom
       onclick: function (e) { envoyerDecision(a, 'Garder', e.currentTarget, changer); }
     }, icone(ICONE_GARDER, 19, '#141418'), 'Garder');
 
-    if (ailleurs) {
-      var btnPasser = el('button', {
-        type: 'button', classe: 'btn btn-plein btn-double-ligne',
-        onclick: function (e) {
-          if (a.doutes) ouvrirSheetChanger(a, changer, e.currentTarget);
-          else envoyerDecision(a, 'Changer de fournisseur', e.currentTarget, changer);
-        }
-      },
-        el('span', { texte: 'Passer chez ' + court(a.fournisseur_moins_cher) }),
-        Number(a.economie_mensuelle) > 0 ? el('span', { classe: 'btn-sous', texte: '−' + eur0(a.economie_mensuelle) + '/mois' }) : null);
-
-      if (estMobile()) {
-        piedInterne.appendChild(el('div', { classe: 'pied-ligne-actions' },
-          btnNego,
-          el('div', { classe: 'pied-ligne-duo' }, btnPasser, btnGarder)));
-      } else {
-        piedInterne.appendChild(el('div', { classe: 'pied-ligne-actions desktop-ligne' }, btnNego, btnPasser, btnGarder));
+    var btnPasser = el('button', {
+      type: 'button', classe: 'btn btn-plein btn-double-ligne', 'data-choix': 'changer',
+      onclick: function (e) {
+        if (ailleurs && a.doutes) ouvrirSheetChanger(a, changer, e.currentTarget);
+        else envoyerDecision(a, 'Changer de fournisseur', e.currentTarget, changer);
       }
+    },
+      el('span', { texte: ailleurs ? 'Passer chez ' + court(a.fournisseur_moins_cher) : 'Changer de fournisseur' }),
+      ailleurs && Number(a.economie_mensuelle) > 0 ? el('span', { classe: 'btn-sous', texte: '−' + eur0(a.economie_mensuelle) + '/mois' }) : null);
+
+    if (estMobile()) {
+      piedInterne.appendChild(el('div', { classe: 'pied-ligne-actions' },
+        btnNego,
+        el('div', { classe: 'pied-ligne-duo' + (ailleurs ? '' : ' sans-nom') }, btnPasser, btnGarder)));
     } else {
-      piedInterne.appendChild(el('div', { classe: 'pied-ligne-actions desktop-ligne' }, btnNego, btnGarder));
+      piedInterne.appendChild(el('div', { classe: 'pied-ligne-actions desktop-ligne' }, btnNego, btnPasser, btnGarder));
     }
     return { contenu: corpsPrincipal, pied: piedInterne, piedCourt: true };
   }
@@ -4076,14 +4562,6 @@ body.a-defile .barre-haut { background: rgba(245, 241, 233, 0.95); border-bottom
       return [el('div', { classe: 'carte vide', texte: 'Données du marché français indisponibles pour le moment.' })];
     }
     var blocs = [];
-    (v.reperes || []).forEach(function (r) {
-      blocs.push(el('section', { classe: 'carte carte-interne', style: 'padding:16px 18px;gap:4px', 'aria-label': 'Repère marché' },
-        el('span', { classe: 'rang-sous', texte: r.libelle + ' (' + r.mois + ')' }),
-        el('div', { style: 'display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap' },
-          el('b', { style: 'font-family:var(--font-titre);font-size:24px;font-weight:800', texte: eur(r.prix_kg) + '/kg' }),
-          el('span', { classe: 'pastille neutre', texte: eur(r.prix_kg / 4) + ' les 250\u00A0g' }))));
-    });
-
     var fleche = { hausse: '↗ ', baisse: '↘ ', stable: '' };
     var fortes = v.lignes.filter(function (l) { return Math.abs(Number(l.evolution_3_mois) || 0) >= 2; })
       .sort(function (a, b) { return Math.abs(b.evolution_3_mois) - Math.abs(a.evolution_3_mois); }).slice(0, 5);
@@ -4102,7 +4580,7 @@ body.a-defile .barre-haut { background: rgba(245, 241, 233, 0.95); border-bottom
           texte: l.evolution_3_mois === null ? '—' : fleche[t] + signe(l.evolution_3_mois)
         });
         return el('div', { classe: 'rang statique marche' },
-          el('span', { classe: 'tuile creme', 'aria-hidden': 'true' }, icone(iconeProduit(l.libelle), 21, '#141418')),
+          el('span', { classe: 'tuile creme', 'aria-hidden': 'true' }, logoProduit(l.libelle)),
           el('span', { classe: 'rang-corps' },
             el('span', { classe: 'rang-titre', style: 'font-size:16px', texte: l.libelle }),
             el('span', { classe: 'rang-sous', texte: sous }),
@@ -4122,26 +4600,101 @@ body.a-defile .barre-haut { background: rgba(245, 241, 233, 0.95); border-bottom
     return blocs;
   }
 
-  function ecranPrix(estVueMarche) {
+  // ---------- Négocier / Changer de fournisseur en un geste, depuis une liste ----------
+  // L'alerte d'un produit : celle qui attend une décision, sinon celle de sa décision la plus récente
+  function suiviDuProduit(d, produit) {
+    var a = (d.a_decider || []).filter(function (x) { return x.produit === produit; })[0];
+    if (a) return { alerte: a, id: a.id, choix: null };
+    var x = (d.decisions || []).filter(function (y) { return y.produit === produit && y.alerte; })
+      .sort(function (m, n) { return String(n.date).localeCompare(String(m.date)) || Number(n.decision_id) - Number(m.decision_id); })[0];
+    return x ? { alerte: x.alerte, id: x.alerte_id, choix: x.choix } : null;
+  }
+
+  function actionsDirectes(suivi, origine) {
+    if (!suivi) return null;
+    var a = suivi.alerte, id = suivi.id;
+    function bouton(choix, libelle, cle, ico) {
+      var fait = suivi.choix === choix;
+      return el('button', {
+        type: 'button', classe: 'btn-mini' + (fait ? ' fait' : ''), 'data-direct': cle, 'data-focus': 'direct-' + cle + '-' + id,
+        'aria-label': libelle + (fait ? ' (déjà choisi)' : '') + ' : ' + a.produit,
+        onclick: function () {
+          etat.origineRetour = origine;
+          if (fait) { location.hash = '#/decision/' + id; return; }
+          // Le choix part dès l'arrivée sur l'écran de l'alerte (voir afficher) : un seul geste depuis la liste
+          etat.directe = { id: String(id), choix: choix };
+          location.hash = '#/decision/' + id + (suivi.choix ? '/changer' : '');
+        }
+      }, icone(fait ? ICONE_OK : ico, 16, fait ? '#0F6B46' : cle === 'negocier' ? '#4A3800' : '#141418', fait ? 2.8 : 2), el('span', { texte: libelle }));
+    }
+    return el('div', { classe: 'rang-actions' + (origine === '#/prix' ? ' sous-creme' : ''), role: 'group', 'aria-label': 'Agir sur ' + a.produit },
+      bouton('Négocier', 'Négocier', 'negocier', ICONE_NEGO),
+      bouton('Changer de fournisseur', 'Changer de fournisseur', 'changer', ICONE_CHANGER));
+  }
+
+  // Appelé une fois l'écran de l'alerte affiché : envoie le choix fait depuis la liste
+  function lancerDirecte(id, choix, veutChanger) {
     var d = etat.donnees;
-    var nbPrix = d && d.prix ? d.prix.length : 0;
-    var nbMarche = d && d.marche && d.marche.lignes ? d.marche.lignes.length : 0;
+    if (!d || etat.resultats[id]) return;
+    var a = (d.a_decider || []).filter(function (x) { return String(x.id) === String(id); })[0];
+    var decidee = !a ? (d.decisions || []).filter(function (x) { return String(x.alerte_id) === String(id) && x.alerte; })[0] : null;
+    if (decidee) a = decidee.alerte;
+    if (!a) return;
+    var changer = !!(decidee && veutChanger);
+    if (decidee && !changer) return;
+    var ailleurs = a.fournisseur_moins_cher && Number(a.ecart_pct) > 0;
+    var btn = piedAction.querySelector('[data-choix="' + (choix === 'Négocier' ? 'negocier' : 'changer') + '"]');
+    if (choix === 'Changer de fournisseur' && ailleurs && a.doutes) ouvrirSheetChanger(a, changer, btn);
+    else envoyerDecision(a, choix, btn, changer);
+  }
+
+  // Votre prix face au marché français : même ligne, même produit
+  function faceAuMarche(p, alerte) {
+    var v = p.variation_pct === null || p.variation_pct === undefined ? null : Number(p.variation_pct);
+    var mf = p.marche_france;
+    var m = mf && mf.evolution_3_mois !== null && mf.evolution_3_mois !== undefined ? Number(mf.evolution_3_mois) : null;
+    var m1 = mf && mf.evolution_1_mois !== null && mf.evolution_1_mois !== undefined ? Number(mf.evolution_1_mois) : null;
+    // En euros : l'écart avec le prix d'avant (celui de l'alerte quand elle porte sur ce prix, sinon retrouvé depuis le %),
+    // et ce que la hausse pèse par mois quand l'alerte l'a chiffré
+    var memePrix = alerte && alerte.ancien_prix !== null && alerte.ancien_prix !== undefined && Math.abs(Number(alerte.nouveau_prix) - Number(p.prix)) < 0.005;
+    var ecart = v === null || v === 0 ? null : memePrix ? Number(alerte.nouveau_prix) - Number(alerte.ancien_prix) : Number(p.prix) - Number(p.prix) / (1 + v / 100);
+    var ecartTxt = ecart !== null && Math.abs(ecart) >= 0.005 ? (ecart > 0 ? '+' : '−') + eur(Math.abs(ecart)) + '/' + unite(p.unite) : null;
+    var moisTxt = memePrix && v > 0 && Number(alerte.impact_mensuel) > 0 ? '+' + eur0(alerte.impact_mensuel) + '/mois' : null;
+    var verdict = null;
+    if (v !== null && m !== null) {
+      if (v > 0 && v - m >= 2) verdict = { ton: 'hausse', texte: 'Votre prix monte plus vite que le marché' };
+      else if (v > 0) verdict = { ton: 'neutre', texte: 'Votre prix monte comme le marché' };
+      else if (v < 0) verdict = { ton: 'baisse', texte: 'Votre prix a baissé' };
+      else if (m <= -2) verdict = { ton: 'ambre', texte: 'Le marché baisse, pas votre prix' };
+      else if (m >= 2) verdict = { ton: 'baisse', texte: 'Stable chez vous alors que le marché monte' };
+      else verdict = { ton: 'neutre', texte: 'Stable, comme le marché' };
+      if (mf.approximatif) verdict.texte += ' (indice alimentaire général)';
+    }
+    var vous = v === null ? '1er prix' : v > 0 ? '↗ +' + nb(v) + ' %' : v < 0 ? '↘ ' + signe(v) : 'stable';
+    return el('span', { classe: 'rang-comparaison' },
+      el('span', { classe: 'face-a-face' },
+        el('span', { classe: 'face vous' + (v > 0 ? ' hausse' : v < 0 ? ' baisse' : '') },
+          el('span', { classe: 'face-nom', texte: 'Vous' }),
+          el('span', { classe: 'face-val', texte: vous }),
+          ecartTxt ? el('span', { classe: 'face-sous', 'data-euros': 'ecart', texte: ecartTxt }) : null,
+          moisTxt ? el('span', { classe: 'face-sous', 'data-euros': 'mois', texte: moisTxt }) : null),
+        el('span', { classe: 'face marche' },
+          el('span', { classe: 'face-nom', texte: 'Marché' }),
+          el('span', { classe: 'face-val', texte: m === null ? '—' : (m >= 2 ? '↗ ' : m <= -2 ? '↘ ' : '') + signe(m) }),
+          m === null ? null : el('span', { classe: 'face-sous', texte: 'sur 3 mois' }),
+          m1 === null ? null : el('span', { classe: 'face-sous', 'data-mois': '1' }, '1 mois ', el('b', { texte: signe(m1) })))),
+      verdict ? el('span', { classe: 'verdict ' + verdict.ton, texte: verdict.texte }) : null);
+  }
+
+  function ecranPrix() {
+    var d = etat.donnees;
 
     var contenu = [
       el('div', { classe: 'entete-page' },
         el('div', { classe: 'entete-page-texte' },
-          el('h1', { texte: estVueMarche ? 'Marché France' : 'Mes prix' }),
-          el('span', { classe: 'sous-titre', texte: estVueMarche ? 'Les tendances INSEE de vos achats.' : 'Au kilo ou au litre, d\'après vos factures.' })),
-        !estMobile() ? boutonActualiser() : null),
-      el('div', { classe: 'segments', role: 'group', 'aria-label': 'Choisir la vue' },
-        el('button', {
-          type: 'button', 'aria-pressed': !estVueMarche ? 'true' : 'false',
-          onclick: function () { if (estVueMarche) location.hash = '#/prix'; }
-        }, 'Mes prix' + (nbPrix ? ' (' + nbPrix + ')' : '')),
-        el('button', {
-          type: 'button', 'aria-pressed': estVueMarche ? 'true' : 'false',
-          onclick: function () { if (!estVueMarche) location.hash = '#/marche'; }
-        }, 'Marché France' + (nbMarche ? ' (' + nbMarche + ')' : '')))
+          el('h1', { texte: 'Mes prix' }),
+          el('span', { classe: 'sous-titre', texte: 'Vos prix au kilo ou au litre, face au marché français.' })),
+        !estMobile() ? boutonActualiser() : null)
     ];
 
     if (etat.erreur && !d) {
@@ -4150,8 +4703,6 @@ body.a-defile .barre-haut { background: rgba(245, 241, 233, 0.95); border-bottom
       return contenu;
     }
     if (!d) { contenu.push(squelettes(4, false)); return contenu; }
-
-    if (estVueMarche) return contenu.concat(contenuVueMarche(d.marche));
 
     // Filtres Mes prix
     var filtres = [['tout', 'Tout'], ['hausse', 'En hausse'], ['stable', 'Stables']];
@@ -4191,31 +4742,31 @@ body.a-defile .barre-haut { background: rgba(245, 241, 233, 0.95); border-bottom
     var LIMITE = 12;
     if (etat.filtre === 'tout' && !q && !etat.toutVoir && total > LIMITE + 1) lignes = lignes.slice(0, LIMITE);
 
+    if ((d.prix || []).length) {
+      contenu.push(el('p', { classe: 'legende-prix' },
+        el('b', { texte: 'Vous' }), ' : votre prix depuis la facture d\'avant, en % et en euros. ',
+        el('b', { texte: 'Marché' }), ' : les prix français sur 3 mois et sur 1 mois (INSEE).'));
+    }
+
     contenu.push(el('div', { classe: 'carte liste' }, lignes.length ? lignes.map(function (p) {
-      var h = Number(p.variation_pct) > 0;
       var alerte = alertes.filter(function (a) { return a.produit === p.produit; })[0];
       var attrs = alerte
         ? { classe: 'rang haut', href: '#/decision/' + alerte.id, onclick: function () { etat.origineRetour = '#/prix'; } }
         : { classe: 'rang statique haut' };
-      var marcheTxt = p.marche_france && p.marche_france.evolution_3_mois !== null
-        ? 'Marché France : ' + signe(p.marche_france.evolution_3_mois) + ' (3\u00A0mois)' + (p.marche_france.approximatif ? ' · alimentaire' : '')
-        : null;
 
-      return el(alerte ? 'a' : 'div', attrs,
-        el('span', { classe: 'tuile creme', 'aria-hidden': 'true' }, icone(iconeProduit(p.produit), 21, '#141418')),
+      var suivi = suiviDuProduit(d, p.produit);
+      return [el(alerte ? 'a' : 'div', attrs,
+        el('span', { classe: 'tuile creme', 'aria-hidden': 'true' }, logoProduit(p.produit)),
         el('span', { classe: 'rang-corps' },
           el('span', { classe: 'rang-ligne1' },
             el('span', { classe: 'rang-titre', texte: sansOrphelin(p.produit) }),
             el('span', { classe: 'rang-valeur', texte: prixU(p.prix, p.unite) })),
-          el('span', { classe: 'rang-ligne2' },
-            el('span', { classe: 'rang-sous', texte: court(p.fournisseur) + ' · ' + dateCourte(p.date) }),
-            h
-              ? el('span', { classe: 'pastille hausse', style: 'padding:3px 9px;font-size:13px', texte: '↗ +' + nb(p.variation_pct) + '\u00A0%' })
-              : el('span', { classe: 'rang-sous', style: 'font-size:14px', texte: 'stable' })),
-          (p.moins_cher || marcheTxt) ? el('span', { classe: 'rang-ligne2', style: 'margin-top:2px' },
-            p.moins_cher ? el('span', { classe: 'pastille baisse', style: 'padding:3px 9px;font-size:13px', texte: court(p.moins_cher.fournisseur) + ' : ' + eur(p.moins_cher.prix) }) : null,
-            marcheTxt ? el('span', { classe: 'rang-sous', style: 'font-size:13px;color:var(--texte-meta)', texte: marcheTxt }) : null) : null),
-        alerte ? icone(CHEVRON, 17, '#666570', 2.3) : el('span', { classe: 'rang-place', 'aria-hidden': 'true' }));
+          el('span', { classe: 'rang-sous', texte: court(p.fournisseur) + ' · ' + dateCourte(p.date) }),
+          faceAuMarche(p, suivi ? suivi.alerte : null),
+          p.moins_cher ? el('span', { classe: 'rang-ligne2', style: 'margin-top:6px' },
+            el('span', { classe: 'pastille baisse', style: 'padding:3px 9px;font-size:13px', texte: 'Moins cher : ' + court(p.moins_cher.fournisseur) + ' à ' + eur(p.moins_cher.prix) })) : null),
+        alerte ? icone(CHEVRON, 17, '#666570', 2.3) : el('span', { classe: 'rang-place', 'aria-hidden': 'true' })),
+        actionsDirectes(suivi, '#/prix')];
     }) : el('div', { classe: 'vide', texte: q ? 'Aucun produit ne correspond à « ' + etat.recherchePrix + ' ».' : etat.filtre === 'hausse' ? 'Aucune hausse en ce moment.' : 'Aucun prix pour l\'instant. Scannez une facture.' })));
 
     if (lignes.length < total) {
@@ -4224,6 +4775,94 @@ body.a-defile .barre-haut { background: rgba(245, 241, 233, 0.95); border-bottom
         onclick: function () { etat.toutVoir = true; afficher(); }
       }, 'Voir les ' + total + ' produits'));
     }
+
+    // Tout le marché français, famille par famille : sur demande, sur le même écran
+    var marche = d.marche;
+    if (marche && marche.lignes && marche.lignes.length) {
+      if (etat.voirFamilles) {
+        contenu = contenu.concat(contenuVueMarche(marche));
+      } else {
+        contenu.push(el('button', {
+          type: 'button', classe: 'btn btn-plein', 'data-focus': 'voir-familles',
+          onclick: function () { etat.voirFamilles = true; etat.toutMarche = true; afficher(); }
+        }, 'Voir tout le marché français (' + marche.lignes.length + ' familles)'));
+        contenu.push(el('p', { classe: 'note-bas', texte: 'Marché : ' + marche.sources + '. Ce sont des tendances, pas des prix au kilo.' }));
+      }
+    }
+    return contenu;
+  }
+
+  // ---------- Écran : Historique des décisions (#/historique) ----------
+  function ecranHistorique() {
+    var d = etat.donnees;
+    var contenu = [
+      el('div', { classe: 'entete-page' },
+        el('div', { classe: 'entete-page-texte' },
+          el('h1', { texte: 'Historique' }),
+          el('span', { classe: 'sous-titre', texte: 'Vos décisions, de la plus récente à la plus ancienne.' })),
+        !estMobile() ? boutonActualiser() : null)
+    ];
+    if (etat.erreur && !d) {
+      contenu.push(bandeauDanger('Connexion impossible', etat.erreur));
+      contenu.push(el('button', { type: 'button', classe: 'btn btn-principal', onclick: function () { charger(); } }, 'Réessayer'));
+      return contenu;
+    }
+    if (!d) { contenu.push(squelettes(4, false)); return contenu; }
+
+    var decisions = (d.decisions || []).slice().sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); });
+    if (!decisions.length) {
+      contenu.push(el('div', { classe: 'carte vide', texte: 'Aucune décision pour l\'instant. Quand un prix monte, Mercuriale vous demande quoi faire : vos choix s\'afficheront ici.' }));
+      return contenu;
+    }
+
+    var CHOIX = {
+      'Garder': { court: 'Gardé', ton: 'neutre', pluriel: function (n) { return n + (n > 1 ? ' gardés' : ' gardé'); } },
+      'Négocier': { court: 'À négocier', ton: 'ambre', pluriel: function (n) { return n + ' à négocier'; } },
+      'Changer de fournisseur': { court: 'Changement', ton: 'myrtille', pluriel: function (n) { return n + (n > 1 ? ' changements' : ' changement'); } }
+    };
+    var comptes = {};
+    decisions.forEach(function (x) { comptes[x.choix] = (comptes[x.choix] || 0) + 1; });
+    contenu.push(el('div', { classe: 'histo-resume', role: 'group', 'aria-label': 'Résumé de vos décisions' },
+      el('span', { classe: 'pastille encre', texte: decisions.length + (decisions.length > 1 ? ' décisions' : ' décision') }),
+      Object.keys(CHOIX).filter(function (c) { return comptes[c]; }).map(function (c) {
+        return el('span', { classe: 'pastille ' + CHOIX[c].ton, texte: CHOIX[c].pluriel(comptes[c]) });
+      })));
+
+    // Un bloc par mois
+    var mois = [], parMois = {};
+    decisions.forEach(function (x) {
+      var cle = String(x.date || '').slice(0, 7);
+      if (!parMois[cle]) { parMois[cle] = []; mois.push(cle); }
+      parMois[cle].push(x);
+    });
+    mois.forEach(function (cle) {
+      var titre = cle;
+      var quand = new Date(Number(cle.slice(0, 4)), Number(cle.slice(5, 7)) - 1, 1);
+      if (!isNaN(quand)) { titre = quand.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }); titre = titre.charAt(0).toUpperCase() + titre.slice(1); }
+      contenu.push(el('section', { classe: 'section-bloc', 'aria-label': 'Décisions de ' + titre.toLowerCase() },
+        el('div', { classe: 'section-tete' },
+          el('h2', { texte: titre }),
+          el('span', { classe: 'compteur', texte: String(parMois[cle].length) })),
+        el('div', { classe: 'carte liste' }, parMois[cle].map(function (x) {
+          var a = x.alerte, c = CHOIX[x.choix] || { court: x.choix, ton: 'neutre' };
+          var attrs = a
+            ? { classe: 'rang haut', href: '#/decision/' + x.alerte_id, onclick: function () { etat.origineRetour = '#/historique'; } }
+            : { classe: 'rang statique haut' };
+          var evolution = a && a.ancien_prix && a.nouveau_prix
+            ? prixU(a.ancien_prix, a.unite) + ' → ' + prixU(a.nouveau_prix, a.unite) + (a.variation_pct ? ' (' + signe(a.variation_pct) + ')' : '')
+            : null;
+          return el(a ? 'a' : 'div', attrs,
+            el('span', { classe: 'tuile creme', 'aria-hidden': 'true' }, logoProduit(x.produit)),
+            el('span', { classe: 'rang-corps' },
+              el('span', { classe: 'rang-ligne1' },
+                el('span', { classe: 'rang-titre', style: 'font-size:16px', texte: sansOrphelin(x.produit) }),
+                el('span', { classe: 'pastille ' + c.ton, texte: c.court })),
+              el('span', { classe: 'rang-sous', texte: court(x.fournisseur) + ' · ' + dateFr(x.date) }),
+              evolution ? el('span', { classe: 'rang-sous', texte: evolution }) : null),
+            a ? icone(CHEVRON, 17, '#666570', 2.3) : el('span', { classe: 'rang-place', 'aria-hidden': 'true' }));
+        }))));
+    });
+    contenu.push(el('p', { classe: 'note-bas', texte: 'Touchez une décision pour la revoir ou changer d\'avis.' }));
     return contenu;
   }
 
@@ -4322,16 +4961,19 @@ body.a-defile .barre-haut { background: rgba(245, 241, 233, 0.95); border-bottom
     if (!s.fichier || s.statut === 'envoi') return;
     s.statut = 'envoi'; s.erreur = null; afficher();
     annoncer('Envoi en cours…');
+    s.suivi = suiviCreer(s.fichier.name || 'document');
     if (MODE_DEMO) {
       setTimeout(function () {
         demoAjouterDocument(s.fichier.name || 'document', s.type, '');
         s.statut = 'envoye';
         afficher({ navigation: true });
         annoncer('Document envoyé.');
+        suiviDemo(s.suivi);
       }, 450);
       return;
     }
     preparerImage(s.fichier).then(function (f) {
+      if (s.suivi && f && f.name) s.suivi.nom = f.name;
       var corps = new FormData();
       corps.append('document', f, f.name || 'document');
       corps.append('type', s.type);
@@ -4339,10 +4981,16 @@ body.a-defile .barre-haut { background: rgba(245, 241, 233, 0.95); border-bottom
       return appeler(API_DOCUMENT, { method: 'POST', body: corps });
     }).then(verifier).then(function () {
       s.statut = 'envoye';
+      var attenteAvant = etat.attenteJusqua; // une validation récente a peut-être déjà demandé le rythme rapide
       attendreDuNouveau();
+      if (s.suivi) { s.suivi.attente = etat.attenteJusqua; s.suivi.attenteAvant = attenteAvant; }
       afficher({ navigation: true });
       annoncer('Document envoyé à Mercuriale.');
+      try { suiviLancer(s.suivi); } catch (e) { /* le suivi ne doit jamais faire croire que l'envoi a échoué */ }
     }).catch(function (e) {
+      // Cet envoi n'aura jamais de résultat : le suivant ne doit ni l'attendre, ni perdre le fil de l'envoi d'avant
+      if (s.suivi) { s.suivi.abandonne = true; if (dernierSuivi === s.suivi) dernierSuivi = s.suivi.avant; }
+      s.suivi = null;
       if (e && e.message === 'cle') { s.statut = 'pret'; return; }
       s.statut = 'pret';
       s.erreur = e && e.messageApp ? e.messageApp : 'L\'envoi n\'a pas abouti. Vérifiez la connexion, puis réessayez.';
@@ -4390,6 +5038,7 @@ body.a-defile .barre-haut { background: rgba(245, 241, 233, 0.95); border-bottom
   function recommencerScan() {
     var s = etat.scan;
     if (s.apercu) URL.revokeObjectURL(s.apercu);
+    if (s.suivi) clearTimeout(s.suivi.minuteur);
     etat.scan = { type: 'Facture', origine: null, fichier: null, apercu: null, statut: 'choix', erreur: null, lot: null, lotEnCours: false, lotFini: false };
   }
 
@@ -4490,13 +5139,117 @@ body.a-defile .barre-haut { background: rgba(245, 241, 233, 0.95); border-bottom
   }
 
   // Scanner : un geste, puis un contrôle, puis l'envoi. On ne demande ni le type ni le fournisseur : Mercuriale les lit.
+  // Après l'envoi : les étapes, dans l'état où elles sont vraiment.
+  // « anime » = le résultat vient d'arriver sous les yeux : seul ce qui change se pose, le reste ne bouge pas.
+  function blocScanEnvoye(s, anime) {
+    var sv = s.suivi || null;
+    var r = sv ? sv.resultat : null;
+    var d = etat.donnees;
+    // Une lecture validée ou refusée depuis n'est plus dans la liste « À valider »
+    var docActuel = (r && r.genre === 'valider') ? ((d && d.a_valider) || []).filter(function (v) { return String(v.id) === String(r.id); })[0] : null;
+    var situation = !r ? (sv && sv.long ? 'long' : 'en-cours')
+      : r.genre === 'valider' ? (docActuel ? 'a-valider' : 'traite')
+      : r.genre;
+
+    // change : ce qui vient de changer dans l'étape ('point', 'titre', 'detail', 'apres' pour décaler la deuxième)
+    var etape = function (classe, nom, detail, change, suite) {
+      var marque = /(^| )fait( |$)/.test(classe) ? icone(ICONE_OK, 12, '#FFFFFF', 3.2)
+        : /(^| )echec( |$)/.test(classe) ? icone(ICONE_FERMER, 11, '#FFFFFF', 3.4)
+        : /(^| )neutre( |$)/.test(classe) ? icone('M7 12h10', 12, '#FFFFFF', 3.2) : null;
+      var mouvement = (anime && change) ? change.split(' ').map(function (c) { return ' n-' + c; }).join('') : '';
+      var texteDetail = detail && detail.message !== undefined ? detail.message : detail;
+      return el('li', { classe: classe + mouvement, 'aria-current': /(^| )en-cours( |$)/.test(classe) ? 'step' : null },
+        el('span', { classe: 'scan-etape-point', 'aria-hidden': 'true' }, marque),
+        el('span', { classe: 'scan-etape-titre', texte: nom }),
+        texteDetail ? el('span', { classe: 'scan-etape-detail' + (detail.message !== undefined ? ' message' : ''), texte: texteDetail }) : null,
+        suite || null);
+    };
+
+    var vert = { fond: 'var(--pistache-vif)', dessin: ICONE_OK, couleur: '#141418', trait: 2.6 };
+    var gris = { fond: 'var(--surface-alt)', dessin: ICONE_INFO, couleur: '#141418', trait: 2 };
+    var rouge = { fond: 'var(--danger-clair)', dessin: ICONE_FERMER, couleur: '#B91C1C', trait: 2.6 };
+    var titre, tuile, etapes;
+    var recu = etape('fait', 'Document reçu', null);
+
+    if (situation === 'a-valider') {
+      titre = 'C\'est lu.'; tuile = vert;
+      etapes = [recu,
+        etape('fait', 'Mercuriale l\'a lu', suiviResumeDoc(docActuel), 'point titre detail',
+          estSuspect(docActuel) ? el('span', { classe: 'pastille danger' }, icone(ICONE_BOUCLIER, 13, '#FFFFFF', 2.3), 'Suspect : regardez-le de près') : null),
+        etape('en-cours pose', 'À vous de valider', docActuel.attendre
+          ? (docActuel.type_document === 'facture' ? 'Une facture plus ancienne' : 'Un tarif plus ancien') + ' de ce fournisseur attend d\'abord votre validation.'
+          : 'Vérifiez la lecture : les hausses se calculent ensuite.', 'point detail apres')];
+    } else if (situation === 'traite') {
+      titre = 'C\'est lu.'; tuile = vert;
+      etapes = [recu,
+        etape('fait', 'Mercuriale l\'a lu', suiviResumeDoc(r.doc)),
+        etape('fait', 'C\'est traité', 'Ce document n\'est plus à valider.')];
+    } else if (situation === 'doublon') {
+      // Le message de Mercuriale dit lequel des deux cas : déjà enregistré, ou déjà dans « À valider »
+      titre = 'Déjà reçu.'; tuile = gris;
+      etapes = [recu,
+        etape('fait', 'Mercuriale l\'a lu', null, 'point titre'),
+        etape('neutre', 'Pas compté deux fois', { message: r.message || 'Ce document a déjà été reçu.' }, 'point titre detail apres')];
+    } else if (situation === 'illisible') {
+      titre = 'Lecture impossible.'; tuile = rouge;
+      etapes = [recu,
+        etape('echec', 'Mercuriale n\'a pas pu le lire', { message: r.message || 'Reprenez la photo bien à plat, sans reflet, avec toute la page dans le cadre, puis renvoyez-la.' }, 'point titre detail')];
+    } else if (situation === 'message') {
+      titre = 'Message de Mercuriale.'; tuile = gris;
+      etapes = [recu,
+        etape('fait', 'Mercuriale l\'a lu', null, 'point titre'),
+        etape('neutre', 'À savoir', { message: r.message || 'Regardez l\'écran Aujourd\'hui.' }, 'point titre detail apres')];
+    } else if (situation === 'long') {
+      titre = 'C\'est envoyé.'; tuile = vert;
+      etapes = [recu,
+        etape('en-cours lent', 'Mercuriale le lit', 'C\'est plus long que d\'habitude. Dès que c\'est lu, le résultat s\'affiche dans Aujourd\'hui.', null,
+          el('button', { type: 'button', classe: 'btn btn-compact', 'data-focus': 'scan-revoir', onclick: suiviRegarder }, 'Regarder à nouveau')),
+        etape('', 'À vous de valider', 'Les hausses se calculent ensuite.')];
+    } else {
+      titre = 'C\'est envoyé.'; tuile = vert;
+      etapes = [recu,
+        etape('en-cours', 'Mercuriale le lit', 'En cours : quelques secondes, parfois une minute.'),
+        etape('', 'À vous de valider', 'Dès que c\'est lu, vous pourrez vérifier ici. Les hausses se calculent ensuite.')];
+    }
+
+    var autre = function (principal, libelle, dessin) {
+      return el('button', {
+        type: 'button', classe: 'btn' + (principal ? ' btn-principal' : '') + ' btn-plein', 'data-focus': 'scan-autre',
+        onclick: function () { recommencerScan(); afficher(); }
+      }, icone(dessin || ICONE_PHOTO, 20, '#141418'), libelle || 'Scanner un autre document');
+    };
+    var retour = el('a', { classe: 'btn btn-plein', href: '#/', 'data-focus': 'scan-retour' }, 'Retour à Aujourd\'hui');
+    var resultat = !!r && situation !== 'traite';
+
+    var bloc = [el('section', {
+      classe: 'carte carte-interne scan-suite' + (anime && resultat ? ' n-titre' + (tuile !== vert ? ' n-tuile' : '') : ''),
+      'aria-label': 'Document envoyé', 'data-suivi': situation
+    },
+      el('div', { classe: 'resultat-tete' },
+        el('span', { classe: 'resultat-tuile', style: 'background:' + tuile.fond, 'aria-hidden': 'true' }, icone(tuile.dessin, 26, tuile.couleur, tuile.trait)),
+        el('h2', { style: 'font-size:22px', texte: titre })),
+      el('ol', { classe: 'scan-etapes' }, etapes))];
+
+    if (situation === 'a-valider') {
+      bloc.push(el('a', { classe: 'btn btn-principal btn-plein' + (anime ? ' vient' : ''), href: '#/valider/' + r.id, 'data-focus': 'scan-verifier', onclick: function () { etat.origineRetour = '#/'; } }, 'Vérifier la lecture'));
+      bloc.push(autre(false));
+    } else if (situation === 'illisible') {
+      bloc.push(s.origine === 'photo' ? autre(true, 'Reprendre la photo') : autre(true, 'Choisir un autre fichier', ICONE_IMPORT));
+      bloc.push(retour);
+    } else {
+      bloc.push(autre(true));
+      bloc.push(retour);
+    }
+    return bloc;
+  }
+
   function ecranScanner() {
     var s = etat.scan;
     var f = s.fichier;
     var enApercu = (s.statut === 'pret' || s.statut === 'envoi') && !!f;
     var estImage = enApercu && !!s.apercu;
     var titre = 'Scanner';
-    var sousTitre = 'Facture, ticket ou tarif fournisseur.';
+    var sousTitre = 'Facture, ticket ou fiche de prix fournisseur.';
     if (enApercu) {
       titre = estImage ? 'C\'est lisible ?' : 'Prêt à envoyer';
       sousTitre = estImage ? 'Entier, net, sans reflet : envoyez.' : 'Mercuriale lit toutes les pages du PDF.';
@@ -4514,25 +5267,7 @@ body.a-defile .barre-haut { background: rgba(245, 241, 233, 0.95); border-bottom
 
     // --- Envoyé : ce qui se passe maintenant, puis on enchaîne
     if (s.statut === 'envoye') {
-      var etape = function (classe, nom, detail) {
-        return el('li', { classe: classe },
-          el('span', { classe: 'scan-etape-point', 'aria-hidden': 'true' }, classe === 'fait' ? icone(ICONE_OK, 12, '#FFFFFF', 3.2) : null),
-          el('span', { classe: 'scan-etape-titre', texte: nom }),
-          detail ? el('span', { classe: 'scan-etape-detail', texte: detail }) : null);
-      };
-      zone.appendChild(el('section', { classe: 'carte carte-interne', 'aria-label': 'Document envoyé' },
-        el('div', { classe: 'resultat-tete' },
-          el('span', { classe: 'resultat-tuile', style: 'background:var(--pistache-vif)', 'aria-hidden': 'true' }, icone(ICONE_OK, 26, '#141418', 2.6)),
-          el('h2', { style: 'font-size:22px', texte: 'C\'est envoyé.' })),
-        el('ol', { classe: 'scan-etapes' },
-          etape('fait', 'Document reçu', null),
-          etape('en-cours', 'Mercuriale le lit', 'En cours : environ une minute.'),
-          etape('', 'À vous de valider', 'Il arrive dans Aujourd\'hui, rubrique «\u00A0À valider\u00A0». Les hausses se calculent ensuite.'))));
-      zone.appendChild(el('button', {
-        type: 'button', classe: 'btn btn-principal btn-plein', 'data-focus': 'scan-autre',
-        onclick: function () { recommencerScan(); afficher(); }
-      }, icone(ICONE_PHOTO, 20, '#141418'), 'Scanner un autre document'));
-      zone.appendChild(el('a', { classe: 'btn btn-plein', href: '#/' }, 'Retour à Aujourd\'hui'));
+      ajouter(zone, blocScanEnvoye(s, false));
       return contenu;
     }
 
@@ -4559,6 +5294,9 @@ body.a-defile .barre-haut { background: rgba(245, 241, 233, 0.95); border-bottom
         el('span', { classe: 'viseur-action' }, icone(ICONE_PHOTO, 22, '#141418'), 'Prendre en photo')));
       zone.appendChild(el('button', { type: 'button', classe: 'btn btn-plein', 'data-focus': 'scan-import', onclick: function () { importer.click(); } },
         icone(ICONE_IMPORT, 20, '#141418'), 'Importer une photo ou un PDF'));
+      zone.appendChild(el('div', { classe: 'encadre-info scan-fiche' },
+        el('span', { classe: 'encadre-info-titre' }, icone(ICONE_INFO, 15, 'currentColor'), 'Fiche de prix d\'un fournisseur'),
+        el('p', { classe: 'encadre-info-msg', texte: 'Vous pouvez aussi importer la fiche de prix (le tarif) d\'un fournisseur. Mercuriale compare ses prix avec ceux que vous payez aujourd\'hui et avec les prix du marché français.' })));
       zone.appendChild(el('ul', { classe: 'scan-astuces', 'aria-label': 'Pour une bonne photo' },
         ['Bien à plat', 'Sans reflet', 'Entière dans le cadre'].map(function (t) {
           return el('li', null, icone(ICONE_OK, 14, '#0F6B46', 2.8), t);
@@ -4635,11 +5373,12 @@ body.a-defile .barre-haut { background: rgba(245, 241, 233, 0.95); border-bottom
   // ---------- Navigation, Badges et Rendu ----------
   function route() {
     var h = location.hash.replace(/^#/, '') || '/';
-    var m = h.match(/^\/decision\/(\d+)/);
-    if (m) return { nom: 'decision', id: m[1] };
+    var m = h.match(/^\/decision\/(\d+)(\/changer)?/);
+    if (m) return { nom: 'decision', id: m[1], changer: !!m[2] };
     var v = h.match(/^\/valider\/(\d+)/);
     if (v) return { nom: 'valider', id: v[1] };
-    if (h.indexOf('/marche') === 0) return { nom: 'marche' };
+    if (h.indexOf('/marche') === 0) return { nom: 'prix' };   // ancienne adresse : tout est sur « Mes prix »
+    if (h.indexOf('/historique') === 0) return { nom: 'historique' };
     if (h.indexOf('/prix') === 0) return { nom: 'prix' };
     if (h.indexOf('/scanner') === 0) return { nom: 'scanner' };
     return { nom: 'aujourdhui' };
@@ -4806,10 +5545,12 @@ body.a-defile .barre-haut { background: rgba(245, 241, 233, 0.95); border-bottom
       res = ecranValider(r.id);
       contenu = res.contenu; pied = res.pied; piedCourt = !!res.piedCourt;
     } else if (r.nom === 'decision') {
-      res = ecranDecision(r.id);
+      res = ecranDecision(r.id, r.changer);
       contenu = res.contenu; pied = res.pied; piedCourt = !!res.piedCourt;
-    } else if (r.nom === 'prix' || r.nom === 'marche') {
-      contenu = ecranPrix(r.nom === 'marche');
+    } else if (r.nom === 'prix') {
+      contenu = ecranPrix();
+    } else if (r.nom === 'historique') {
+      contenu = ecranHistorique();
     } else if (r.nom === 'scanner') {
       contenu = ecranScanner();
     } else {
@@ -4869,11 +5610,10 @@ body.a-defile .barre-haut { background: rgba(245, 241, 233, 0.95); border-bottom
         { duration: 360, delay: 60, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'backwards' });
     }
 
-    // Onglets actifs mobile (#/marche allume Mes prix sur mobile)
+    // Onglets actifs mobile
     document.querySelectorAll('[data-onglet]').forEach(function (o) {
       var nom = o.getAttribute('data-onglet');
       var actif = nom === r.nom ||
-        (nom === 'prix' && r.nom === 'marche') ||
         (nom === 'aujourdhui' && (r.nom === 'decision' || r.nom === 'valider'));
       if (actif) o.setAttribute('aria-current', 'page'); else o.removeAttribute('aria-current');
     });
@@ -4910,9 +5650,16 @@ body.a-defile .barre-haut { background: rgba(245, 241, 233, 0.95); border-bottom
     finitions();
     premierRenduFait = true;
 
+    // Un choix fait depuis une liste (Négocier / Changer de fournisseur) part ici, une fois l'écran de l'alerte en place
+    if (etat.directe) {
+      var directe = etat.directe;
+      etat.directe = null;
+      if (!etat.acces && r.nom === 'decision' && String(r.id) === directe.id) lancerDirecte(r.id, directe.choix, r.changer);
+    }
+
     document.title = r.nom === 'prix' ? 'Mes prix · Mercuriale'
-      : r.nom === 'marche' ? 'Marché France · Mercuriale'
-      : r.nom === 'decision' ? 'Décision · Mercuriale'
+      : r.nom === 'historique' ? 'Historique · Mercuriale'
+      : r.nom === 'decision' ? (r.changer && !etat.resultats[r.id] ? 'Changer d\'avis · Mercuriale' : 'Décision · Mercuriale')
       : r.nom === 'valider' ? 'À valider · Mercuriale'
       : r.nom === 'scanner' ? 'Scanner · Mercuriale'
       : 'Mercuriale';
@@ -4928,14 +5675,32 @@ body.a-defile .barre-haut { background: rgba(245, 241, 233, 0.95); border-bottom
       etat.copie = false;
       if (!/^#\/valider\//.test(r)) libererApercus();
     }
-    var profAvant = /^#\/(decision|valider)\//.test(derniereRoute) ? 1 : 0;
-    var profApres = /^#\/(decision|valider)\//.test(r) ? 1 : 0;
+    // Une décision qu'on vient de prendre affiche « c'est noté ». Une fois qu'on a quitté cet écran et que les données
+    // la connaissent, on y retrouve « Votre décision » et le bouton « Changer d'avis ».
+    var ici = route();
+    var idAvant = (derniereRoute.match(/^#\/decision\/(\d+)/) || [])[1];
+    Object.keys(etat.resultats).forEach(function (cle) {
+      if (ici.nom === 'decision' && String(ici.id) === cle && idAvant === cle) return; // on est resté sur cette décision
+      var connue = ((etat.donnees && etat.donnees.decisions) || []).some(function (x) {
+        return String(x.alerte_id) === cle && x.alerte && x.choix === etat.resultats[cle].choix;
+      });
+      if (connue) delete etat.resultats[cle];
+    });
+    var profondeur = function (h) { return /^#\/decision\/\d+\/changer/.test(h) ? 2 : /^#\/(decision|valider)\//.test(h) ? 1 : 0; };
+    var profAvant = profondeur(derniereRoute);
+    var profApres = profondeur(r);
     var memeVue = /^#\/(prix|marche)$/.test(derniereRoute) && /^#\/(prix|marche)$/.test(r);
     // « vue » = pas d'entrée : bascule Mes prix ↔ Marché, ou retour arrière que le navigateur anime déjà lui-même (glissé du bord sur iPhone)
     var sens = (memeVue || transitionNavigateur) ? 'vue' : profApres > profAvant ? 'avant' : profApres < profAvant ? 'arriere' : 'onglet';
     transitionNavigateur = false;
     derniereRoute = r;
     afficher({ navigation: true, sens: sens });
+    // Le titre de l'écran est le même avant et après « Changer d'avis » : on le dit aux lecteurs d'écran
+    if (ici.nom === 'decision' && ici.changer) {
+      if (ecran.querySelector('.rappel-changer')) annoncer('Changer d\'avis : choisissez à nouveau, ou revenez à votre décision avec le bouton Retour.');
+    } else {
+      etat.venuDeDecision = null;
+    }
   });
 
   document.addEventListener('visibilitychange', function () {
