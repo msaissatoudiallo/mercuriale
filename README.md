@@ -32,6 +32,10 @@ Dans une petite boulangerie, tout se fait à la main : les factures s'empilent, 
 2. **Le boulanger valide.** Rien n'est enregistré sans sa validation.
 3. **Rien n'est envoyé aux fournisseurs.** Le message de négociation est un brouillon que le boulanger envoie lui-même.
 
+## Architecture
+
+Écrans Vue.js et serveur FastAPI hébergés chez Render (Francfort), base et stockage chez Supabase (Paris), une IA pour lire les documents et l'INSEE pour le marché. Le schéma, qui parle à quoi et ce que ça coûte : [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+
 ---
 
 ## Origine du projet
