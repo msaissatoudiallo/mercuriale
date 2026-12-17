@@ -49,12 +49,34 @@ explicitement qu'elle est estimée — jamais présentée comme un vrai prix
   HT (+2,6 %, sous le seuil) ; crème chez Transgourmet, 7,50 → 7,75 €/L HT
   (+3,3 %, au-dessus de 3 % mais sans doute sous le seuil des 5 €/mois — à
   valider avec Melvyn selon le volume retenu, point 1 de sa section 11.1).
-- **Moins cher ailleurs** : le même beurre tourage AOP chez Gabopla (devis,
-  8,50 €/kg) est moins cher que chez Back Europ (facture, 8,75-8,98 €/kg),
-  alors que Gabopla n'est pas un fournisseur actuel du boulanger.
+- **Moins cher ailleurs** (2 cas, voir l'ordre d'import ci-dessous) :
+  - le beurre tourage AOP chez Gabopla (devis, 8,50 €/kg) est moins cher que
+    chez Back Europ (facture, 8,75-8,98 €/kg), alors que Gabopla n'est pas un
+    fournisseur actuel du boulanger ;
+  - la crème chez Back Europ (devis, 7,00 €/L) est moins chère que chez
+    Transgourmet (facture, 7,50-7,75 €/L).
 - **Ligne à vérifier** : une facture Moulin de la Vallée a une confiance de
   0,75 (< 0,8) et `doute: true`, pour tester cette règle (section 11.1,
   point 5).
+- **Promo non comparée** : le devis Promocash (farine T55) est une promo
+  (`type_prix = promo`) — l'appli ne le compare pas à un prix habituel (une
+  promo ne se compare pas à un prix habituel). Rien à vérifier côté données,
+  c'est géré dans les calculs (#20).
+
+## Ordre d'import pour la démo
+
+L'appli compare **au moment de la validation d'une facture**, avec les devis
+déjà présents en base. Pour que les 2 scénarios "moins cher ailleurs"
+se déclenchent pendant la démo, il faut importer **les devis avant les
+factures correspondantes** :
+
+1. Les 5 devis (`devis_*.json`)
+2. Les 8 factures (`facture_*.json`)
+
+Dans cet ordre, la validation de la facture Back Europ (beurre) voit déjà le
+devis Gabopla, et la validation de la facture Transgourmet (crème) voit déjà
+le devis Back Europ — les 2 alertes "moins cher ailleurs" se déclenchent, en
+plus de la hausse de farine.
 
 ## Regénérer
 
