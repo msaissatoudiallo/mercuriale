@@ -18,6 +18,8 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { BOULANGERIE, MODE_DEMO, annoncer, charger, demoReinitialiser, etat, libererApercus } from './etat.js'
+import { verifierApi } from './api.js'
+import EtatApi from './composants/EtatApi.vue'
 import { estSuspect } from './outils/formats.js'
 
 const route = useRoute()
@@ -35,6 +37,10 @@ const REDUIT = window.matchMedia('(prefers-reduced-motion: reduce)')
 
 // Les données arrivent avant le premier affichage (en mode démo, tout de suite)
 charger()
+
+// Ticket #8 : on vérifie que le serveur répond, sans attendre la réponse pour
+// afficher les écrans (le résultat apparaît dans le bandeau du haut).
+verifierApi()
 
 // ---------- Onglet actif ----------
 
@@ -400,6 +406,8 @@ onBeforeUnmount(() => {
     <span class="bandeau-demo-point" aria-hidden="true"></span>
     <span>Mode démo · données fictives</span>
     <button type="button" id="btn-demo-reset" @click="reinitialiser">Réinitialiser</button>
+    <!-- Ticket #8 : « API OK » ou message d'erreur (rien sans VITE_API_URL) -->
+    <EtatApi />
   </div>
 
   <!-- :inert : pendant une feuille du bas, le reste de la page est inactif (le focus ne peut pas en sortir) -->

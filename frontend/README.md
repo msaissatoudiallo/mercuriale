@@ -31,6 +31,26 @@ Construire la version à mettre en ligne (dossier `dist/`, jamais envoyé sur Gi
 npm run build
 ```
 
+## Connexion au serveur (ticket #8)
+
+Pour que les écrans vérifient que le serveur FastAPI répond, copier le modèle, depuis le dossier `frontend/` :
+
+```bash
+cp .env.example .env
+```
+
+Puis lancer le serveur (voir `backend/README.md`) et relancer `npm run dev`. Le bandeau noir du haut affiche :
+
+| Bandeau | Signification |
+|---|---|
+| point vert, « API OK » | le serveur répond à `/health` |
+| point orange, « Connexion au serveur… » ou « Réveil du serveur… » | appel en cours (en ligne, Render met jusqu'à une minute à réveiller un serveur en veille) |
+| point rouge, « Serveur injoignable » et un bouton « Réessayer » | le serveur ne répond pas : il est arrêté, l'adresse est fausse, ou l'adresse des écrans manque dans `FRONTEND_URL` côté serveur |
+
+Les écrans gardent les données de démonstration tant que les routes du serveur (#19, #31) n'existent pas : régler `VITE_API_URL` ne coupe pas la démo.
+
+`VITE_API_URL` n'est pas un secret, mais elle est visible par tous dans le navigateur : ne jamais mettre de clé dans une variable `VITE_`.
+
 ## Fichiers
 
 | Fichier | Rôle |
