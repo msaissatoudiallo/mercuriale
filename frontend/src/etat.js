@@ -86,6 +86,7 @@ export const etat = reactive({
   mobile: window.innerWidth < 900, // vrai sur téléphone (moins de 900 px), mis à jour par la coque
   annonce: '', // phrase lue par les lecteurs d'écran (zone « live »)
   origineRetour: '#/', // Décision : écran où revient le bouton Retour
+  directe: null, // Décision : choix fait depuis une liste, { id, choix }, enregistré à l'arrivée sur l'écran (#49)
   venuDeDecision: null, // Décision : id de l'alerte dont on a ouvert « Changer d'avis » (le retour défait cette étape)
   reaffichage: 0, // augmente quand un écran change sans changer d'adresse (après une décision) : la coque rejoue l'entrée
   heroAnimeFait: false, // Aujourd'hui : vrai une fois le compteur « à gagner » animé

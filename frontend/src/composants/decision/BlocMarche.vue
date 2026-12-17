@@ -18,7 +18,7 @@ import { computed } from 'vue'
 import Icone from '../Icone.vue'
 import { etat } from '../../etat.js'
 import { CHEVRON_BAS } from '../../outils/icones.js'
-import { court, eur, moisDe, prixU, signe } from '../../outils/formats.js'
+import { court, ecartEnEuros, eur, moisDe, prixU, signe } from '../../outils/formats.js'
 
 const props = defineProps({
   // L'alerte, avec marche_france (indice INSEE) et marche_au_rythme (comparaison sur la même durée)
@@ -38,6 +38,10 @@ const periode = computed(() => {
 // Écart d'au moins 3 points avec le marché : la hausse n'est pas expliquée par le marché
 const ecartFort = computed(() => !!r.value && Number(r.value.ecart_points) >= 3)
 
+// Le prix du fournisseur a baissé, et l'écart en euros sous le % (#49)
+const baisse = computed(() => Number(props.alerte.variation_pct) < 0)
+const enEuros = computed(() => ecartEnEuros(props.alerte))
+
 /** Couleur d'une évolution : framboise si +1 % ou plus, pistache si -1 % ou moins, neutre sinon. */
 function couleur(n) {
   return n >= 1 ? 'color:var(--framboise)' : n <= -1 ? 'color:var(--pistache)' : ''
@@ -49,6 +53,7 @@ const verdict = computed(() => {
   const phrases = []
   if (props.hausse && ecartFort.value) phrases.push('Sur une durée comparable, le marché a bougé de ' + signe(evo.value) + ', ' + court(a.fournisseur) + ' de ' + signe(a.variation_pct) + ". L'écart n'est pas expliqué par le marché : c'est un argument pour négocier.")
   else if (props.hausse) phrases.push('Cette hausse suit à peu près le marché (' + signe(evo.value) + ' ' + periode.value + ').')
+  else if (baisse.value) phrases.push('Votre prix a baissé de ' + signe(a.variation_pct).replace('−', '') + '. Le marché est à ' + signe(evo.value) + ' ' + periode.value + '.')
   else phrases.push('Votre prix est stable. Le marché est à ' + signe(evo.value) + ' ' + periode.value + '.')
   // La matière première annonce souvent les hausses à venir
   const am = m.value.amont
@@ -91,11 +96,13 @@ const cleDetail = computed(() => 'marche-' + props.alerte.id)
     </div>
     <div class="marche-duo">
       <div class="marche-case" :class="{ hausse }">
-        <span class="chiffre" :style="hausse ? 'color:var(--framboise)' : ''">{{ hausse ? signe(alerte.variation_pct) : 'stable' }}</span>
+        <span class="chiffre" :style="hausse ? 'color:var(--framboise)' : baisse ? 'color:var(--pistache)' : ''">{{ hausse || baisse ? signe(alerte.variation_pct) : 'stable' }}</span>
+        <span v-if="(hausse || baisse) && enEuros" class="chiffre-euros">{{ enEuros }}</span>
         <span class="legende">{{ 'chez ' + court(alerte.fournisseur) + (alerte.date_ancien_prix ? ', depuis ' + moisDe(alerte.date_ancien_prix) : '') }}</span>
       </div>
       <div class="marche-case" :class="{ hausse: evo >= 1, baisse: evo <= -1 }">
         <span class="chiffre" :style="couleur(evo)">{{ signe(evo) }}</span>
+        <span v-if="r && Number(r.prix_kg) > 0" class="chiffre-euros">{{ '≈ ' + prixU(r.prix_kg, alerte.unite) }}</span>
         <span class="legende">le marché, {{ periode }}</span>
       </div>
     </div>

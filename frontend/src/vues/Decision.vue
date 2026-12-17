@@ -18,7 +18,7 @@
 -->
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import Icone from '../composants/Icone.vue'
 import PiedAction from '../composants/PiedAction.vue'
@@ -54,7 +54,8 @@ const alerte = computed(() => {
 // Vrai sur l'étape « Changer d'avis » d'une décision déjà prise
 const changer = computed(() => !!decidee.value && !!route.meta.changer)
 
-const hausse = computed(() => !!alerte.value && Number(alerte.value.variation_pct) > 0 && Number(alerte.value.impact_mensuel) > 0)
+// Le prix monte, même si l'on ne sait pas encore ce que ça pèse par mois
+const monte = computed(() => !!alerte.value && Number(alerte.value.variation_pct) > 0)
 const ailleurs = computed(() => !!alerte.value && !!alerte.value.fournisseur_moins_cher && Number(alerte.value.ecart_pct) > 0)
 
 // ---------- Bouton Retour ----------
@@ -100,7 +101,7 @@ function decider(choix) {
 
 /** « Passer chez ... » : s'il y a des doutes, on les montre d'abord dans la feuille du bas. */
 function passer() {
-  if (alerte.value.doutes) etat.sheet = { type: 'changer' }
+  if (ailleurs.value && alerte.value.doutes) etat.sheet = { type: 'changer' }
   else decider('Changer de fournisseur')
 }
 
@@ -109,6 +110,19 @@ function confirmerPasser() {
   etat.sheet = null
   decider('Changer de fournisseur')
 }
+
+/**
+ * Choix fait depuis une liste (Négocier / Changer de fournisseur, #49) : il
+ * part dès l'arrivée sur cet écran, une seule fois. Repris de
+ * lancerDirecte() de la démo des CMO.
+ */
+onMounted(() => {
+  const directe = etat.directe
+  etat.directe = null
+  if (!directe || directe.id !== id.value || !aDecider.value) return
+  if (directe.choix === 'Changer de fournisseur') passer()
+  else decider(directe.choix)
+})
 
 /** « Changer d'avis » : on retient d'où l'on vient, puis on ouvre l'étape à part. */
 function changerAvis() {
@@ -228,13 +242,13 @@ const aDecider = computed(() => !!alerte.value && !resultat.value && (!decidee.v
         <p v-if="alerte.sources" class="note-bas">Sources : {{ alerte.sources }}</p>
       </div>
       <div class="grille-col">
-        <BlocMarche :alerte="alerte" :hausse="hausse" />
+        <BlocMarche :alerte="alerte" :hausse="monte" />
       </div>
     </div>
     <!-- Téléphone : une colonne -->
     <template v-else>
       <CartePrix :alerte="alerte" comparatif />
-      <BlocMarche :alerte="alerte" :hausse="hausse" />
+      <BlocMarche :alerte="alerte" :hausse="monte" />
       <div v-if="alerte.doutes" id="bloc-doutes" class="encadre-info">
         <span class="encadre-info-titre"><Icone :d="ICONE_INFO" :taille="15" />À savoir avant de changer</span>
         <p class="encadre-info-msg">{{ alerte.doutes }}</p>
@@ -245,31 +259,31 @@ const aDecider = computed(() => !!alerte.value && !resultat.value && (!decidee.v
     <!-- Plateau : le plus court possible ; les doutes s'affichent au moment de changer -->
     <PiedAction court>
       <div class="pied-action-interne">
-        <!-- Téléphone avec un fournisseur moins cher : « Négocier » en grand, puis « Passer » et « Garder » côte à côte -->
-        <div v-if="ailleurs && etat.mobile" class="pied-ligne-actions">
+        <!-- Téléphone : « Négocier » en grand, puis « Passer » (ou « Changer ») et « Garder » côte à côte -->
+        <div v-if="etat.mobile" class="pied-ligne-actions">
           <button type="button" class="btn btn-principal btn-plein btn-double-ligne" :disabled="envoi" :aria-busy="choixEnCours === 'Négocier' || null" @click="decider('Négocier')">
             <span class="btn-ligne"><Icone :d="ICONE_NEGO" :taille="20" couleur="#141418" />Négocier avec {{ court(alerte.fournisseur) }}</span>
             <span class="btn-sous neutre">Rien n'est envoyé au fournisseur</span>
           </button>
-          <div class="pied-ligne-duo">
+          <div class="pied-ligne-duo" :class="{ 'sans-nom': !ailleurs }">
             <button type="button" class="btn btn-plein btn-double-ligne" :disabled="envoi" :aria-busy="choixEnCours === 'Changer de fournisseur' || null" @click="passer">
-              <span>Passer chez {{ court(alerte.fournisseur_moins_cher) }}</span>
-              <span v-if="Number(alerte.economie_mensuelle) > 0" class="btn-sous">−{{ eur0(alerte.economie_mensuelle) }}/mois</span>
+              <span>{{ ailleurs ? 'Passer chez ' + court(alerte.fournisseur_moins_cher) : 'Changer de fournisseur' }}</span>
+              <span v-if="ailleurs && Number(alerte.economie_mensuelle) > 0" class="btn-sous">−{{ eur0(alerte.economie_mensuelle) }}/mois</span>
             </button>
             <button type="button" class="btn btn-plein" :disabled="envoi" :aria-busy="choixEnCours === 'Garder' || null" @click="decider('Garder')">
               <Icone :d="ICONE_GARDER" :taille="19" couleur="#141418" />Garder
             </button>
           </div>
         </div>
-        <!-- Sinon : tous les boutons sur une rangée (ordinateur), ou Négocier et Garder seuls -->
+        <!-- Ordinateur : les trois boutons sur une rangée -->
         <div v-else class="pied-ligne-actions desktop-ligne">
           <button type="button" class="btn btn-principal btn-plein btn-double-ligne" :disabled="envoi" :aria-busy="choixEnCours === 'Négocier' || null" @click="decider('Négocier')">
             <span class="btn-ligne"><Icone :d="ICONE_NEGO" :taille="20" couleur="#141418" />Négocier avec {{ court(alerte.fournisseur) }}</span>
             <span class="btn-sous neutre">Rien n'est envoyé au fournisseur</span>
           </button>
-          <button v-if="ailleurs" type="button" class="btn btn-plein btn-double-ligne" :disabled="envoi" :aria-busy="choixEnCours === 'Changer de fournisseur' || null" @click="passer">
-            <span>Passer chez {{ court(alerte.fournisseur_moins_cher) }}</span>
-            <span v-if="Number(alerte.economie_mensuelle) > 0" class="btn-sous">−{{ eur0(alerte.economie_mensuelle) }}/mois</span>
+          <button type="button" class="btn btn-plein btn-double-ligne" :disabled="envoi" :aria-busy="choixEnCours === 'Changer de fournisseur' || null" @click="passer">
+            <span>{{ ailleurs ? 'Passer chez ' + court(alerte.fournisseur_moins_cher) : 'Changer de fournisseur' }}</span>
+            <span v-if="ailleurs && Number(alerte.economie_mensuelle) > 0" class="btn-sous">−{{ eur0(alerte.economie_mensuelle) }}/mois</span>
           </button>
           <button type="button" class="btn btn-plein" :disabled="envoi" :aria-busy="choixEnCours === 'Garder' || null" @click="decider('Garder')">
             <Icone :d="ICONE_GARDER" :taille="19" couleur="#141418" />Garder
