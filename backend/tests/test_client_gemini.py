@@ -10,6 +10,7 @@ Lancer (depuis le dossier backend/) : python -m unittest discover tests
 import unittest
 from types import SimpleNamespace
 
+from agents.agent import ErreurAgent
 from agents.agent_lecture import AgentLecture
 from agents.choix_client import creer_client
 from agents.client_gemini import ClientGemini
@@ -84,6 +85,23 @@ class TestModelesDeSecours(unittest.TestCase):
             client.envoyer("s", "c", 0)
         self.assertEqual(creer_client("gemini", environnement={"GEMINI_API_KEY": "x"}).modeles_secours,
                          ["gemini-3.8-flash"])
+
+
+class TestResolutionImage(unittest.TestCase):
+    """Le réglage IA_RESOLUTION_IMAGE (suite du #18)."""
+
+    def test_resolution_envoyee_a_gemini(self):
+        """« low » devient MEDIA_RESOLUTION_LOW ; sans réglage, on laisse Google choisir."""
+        from google.genai import types
+        self.assertEqual(ClientGemini("x", resolution_image="low").resolution_image,
+                         types.MediaResolution.MEDIA_RESOLUTION_LOW)
+        self.assertIsNone(ClientGemini("x").resolution_image)
+
+    def test_valeur_inconnue_message_clair(self):
+        """Une faute de frappe dans le .env donne un message qui dit quoi corriger."""
+        with self.assertRaises(ErreurAgent) as contexte:
+            ClientGemini("x", resolution_image="basse")
+        self.assertIn("low, medium, high", str(contexte.exception))
 
 
 if __name__ == "__main__":
