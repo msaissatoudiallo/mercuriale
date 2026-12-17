@@ -27,7 +27,7 @@ si on veut revoir la photo plus tard.
 
 import logging
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from agents.agent import Agent, ErreurAgent
 from agents.agent_lecture import TAILLE_MAX, TYPES_ANNONCES, TYPES_MIME_ACCEPTES, AgentLecture
@@ -44,6 +44,11 @@ journal = logging.getLogger(__name__)
 # ne revient pas en quelques minutes.
 RELANCES_SECONDES = (30, 120)
 CODES_SATURATION = (500, 503)
+
+# Lecture interrompue (serveur redémarré pendant la lecture, demandé par Aïssatou)
+MESSAGE_INTERROMPUE = "La lecture a été interrompue. Renvoyez le document."
+# Nos relances durent au plus 8 à 9 minutes : au-delà de 10, la lecture est perdue
+LECTURE_MAX = timedelta(minutes=10)
 
 # Corrections possibles d'une contenance (écran Valider, outils/corrections.js)
 UNITES_CORRECTION = {"g": "kg", "kg": "kg", "mL": "L", "cL": "L", "L": "L"}
@@ -200,6 +205,41 @@ def lire_document(base: BaseDonnees, document_id: int, contenu: bytes, agent: Ag
 
 # ---------- 3. Ce que l'écran affiche ----------
 
+def marquer_lectures_interrompues(base: BaseDonnees) -> int:
+    """Au démarrage du serveur : les lectures en cours ont été perdues.
+
+    Pourquoi : la lecture tourne dans le serveur, en arrière-plan. Si le
+    serveur redémarre (nouveau déploiement sur Render, plantage), elle
+    disparaît, et le document resterait « lecture » pour toujours. On le passe
+    donc en erreur, pour que le boulanger sache tout de suite qu'il doit le
+    renvoyer. Si une lecture se termine malgré tout (ancien serveur encore en
+    marche pendant un déploiement), lire_document() réécrit le document : son
+    résultat remplace l'erreur.
+
+    Choix : toutes les boulangeries, et filtre en Python (lignes_lues vide)
+    plutôt qu'en base : la table est petite, et le code reste simple.
+    Retourne le nombre de documents passés en erreur.
+    """
+    en_cours = [d for d in base.lire("documents", statut="eq.en_attente") if not d.get("lignes_lues")]
+    for d in en_cours:
+        base.modifier("documents", {"lignes_lues": {"erreur": MESSAGE_INTERROMPUE}}, id=f"eq.{d['id']}")
+    return len(en_cours)
+
+
+def lecture_trop_longue(d: dict, heure: datetime | None = None) -> bool:
+    """Vrai si le document est « en lecture » depuis plus de 10 minutes (filet de secours).
+
+    heure : l'heure actuelle, à fixer seulement dans les tests.
+    """
+    try:
+        cree_le = datetime.fromisoformat(str(d.get("created_at")))
+    except ValueError:
+        return False  # date illisible : on ne conclut rien
+    if cree_le.tzinfo is None:
+        cree_le = cree_le.replace(tzinfo=timezone.utc)
+    return (heure or datetime.now(timezone.utc)) - cree_le > LECTURE_MAX
+
+
 def document_de_la_boulangerie(base: BaseDonnees, document_id: int) -> dict:
     """Le document demandé, s'il appartient bien à la boulangerie courante."""
     boulangerie = boulangerie_courante(base)
@@ -209,7 +249,7 @@ def document_de_la_boulangerie(base: BaseDonnees, document_id: int) -> dict:
     return trouves[0]
 
 
-def fiche_document(d: dict) -> dict:
+def fiche_document(d: dict, heure: datetime | None = None) -> dict:
     """Un document dans la forme attendue par les écrans Scanner et Valider (#21).
 
     « etat » dit à l'écran quoi montrer :
@@ -224,6 +264,9 @@ def fiche_document(d: dict) -> dict:
              "nom_fichier": d.get("nom_fichier"), "source": "app"}
     lu = d.get("lignes_lues")
     if not lu:
+        # Filet de secours si le démarrage n'a pas pu marquer le document
+        if d["statut"] == "en_attente" and lecture_trop_longue(d, heure):
+            return {**fiche, "etat": "erreur", "message": MESSAGE_INTERROMPUE}
         return {**fiche, "etat": "lecture"}
     if "erreur" in lu:
         return {**fiche, "etat": "erreur", "message": lu["erreur"]}
@@ -328,16 +371,24 @@ def trouver_ou_creer_fournisseur(base: BaseDonnees, boulangerie_id: str, nom: st
     return base.ajouter("fournisseurs", {"boulangerie_id": boulangerie_id, "nom": nom})[0]
 
 
-def valider_document(base: BaseDonnees, document_id: int, reponse: str, redacteur: AgentRedaction,
-                     corrections: list[dict] | None = None, date_document: str | None = None) -> dict:
+def valider_document(base: BaseDonnees, document_id: int, reponse: str,
+                     corrections: list[dict] | None = None, date_document: str | None = None) -> tuple[dict, dict | None]:
     """Le boulanger valide (ses prix sont enregistrés) ou refuse le document.
 
     Paramètres :
         reponse : « valider » ou « refuser ».
-        redacteur : l'agent de rédaction des alertes (#31), ou AgentRedaction(None).
         corrections : les corrections de l'écran Valider.
         date_document : la date corrigée par le boulanger (AAAA-MM-JJ), sinon celle lue.
-    Retourne {"statut", "nb_lignes", "nb_alertes"}.
+    Retourne (résultat pour l'écran, facture pour rediger_alertes ou None).
+
+    Corrections demandées par Aïssatou (relecture de la PR #57) :
+    - le boulanger n'attend pas l'IA : les alertes sont créées tout de suite
+      avec les textes modèles (AgentRedaction(None)). La route fait rédiger
+      l'IA ensuite, en arrière-plan (alertes.rediger_alertes) ;
+    - rien ne se perd si la base coupe en cours de route : le statut
+      « validee » est écrit EN DERNIER. Tant qu'il ne l'est pas, le boulanger
+      peut revalider, et chaque étape d'avant ne refait rien si elle a déjà eu
+      lieu (lignes déjà enregistrées, alertes déjà créées).
     """
     if reponse not in ("valider", "refuser"):
         raise ValueError(f"Réponse inconnue : {reponse}")
@@ -348,7 +399,7 @@ def valider_document(base: BaseDonnees, document_id: int, reponse: str, redacteu
     if reponse == "refuser" or "extraction" not in lu:
         # Refuser reste possible pendant la lecture ou après une erreur
         base.modifier("documents", {"statut": "refusee", "traite_le": maintenant()}, id=f"eq.{document_id}")
-        return {"statut": "refusee", "nb_lignes": 0, "nb_alertes": 0}
+        return {"statut": "refusee", "nb_lignes": 0, "nb_alertes": 0}, None
 
     # Les calculs, refaits sur la lecture corrigée (l'IA a lu, le code calcule)
     lignes_brutes, ignorees = appliquer_corrections(lu["extraction"], corrections)
@@ -377,20 +428,27 @@ def valider_document(base: BaseDonnees, document_id: int, reponse: str, redacteu
     else:
         colonnes = ("libelle_exact", "produit", "unite_base", "prix_par_unite_base", "confiance", "doute", "motif_doute")
         table = "lignes_devis"
-    if lignes:
+    # 1. Les prix. Choix : si une validation précédente a été coupée après
+    # cette étape, les lignes sont déjà là : on ne les ajoute pas une 2e fois.
+    if lignes and not base.lire(table, document_id=f"eq.{document_id}"):
         base.ajouter(table, [{**commun, **{c: l.get(c) for c in colonnes}} for l in lignes])
 
+    # 2. Les alertes (#31) : seulement pour une facture, car un devis n'est pas
+    # un prix payé. Il sert de point de comparaison aux factures suivantes.
+    # Textes modèles tout de suite (sans IA) : creer_alertes() ne les crée
+    # qu'une fois par document, même si on revalide après une coupure.
+    alertes, facture = [], None
+    if d["type_document"] == "facture" and lignes:
+        boulangerie = boulangerie_courante(base)
+        facture = {"id": document_id, "fournisseur": fournisseur["nom"], "fournisseur_id": fournisseur["id"],
+                   "numero_document": normalise["numero_document"], "date_document": normalise["date_document"],
+                   "lignes": lignes, "boulangerie": boulangerie}
+        alertes = creer_alertes(base, boulangerie, facture, AgentRedaction(None))
+
+    # 3. EN DERNIER : le document passe « validee ». Avant ce point, une
+    # coupure laisse le document « en_attente », et le boulanger peut revalider.
     base.modifier("documents", {"statut": "validee", "traite_le": maintenant(), "fournisseur_id": fournisseur["id"],
                                 "date_document": normalise["date_document"], "corrections": corrections or None},
                   id=f"eq.{document_id}")
-
-    # Les alertes (#31) : seulement pour une facture, car un devis n'est pas un
-    # prix payé. Il sert de point de comparaison aux factures suivantes.
-    alertes = []
-    if d["type_document"] == "facture" and lignes:
-        boulangerie = boulangerie_courante(base)
-        document = {"id": document_id, "fournisseur": fournisseur["nom"], "fournisseur_id": fournisseur["id"],
-                    "numero_document": normalise["numero_document"], "date_document": normalise["date_document"],
-                    "lignes": lignes}
-        alertes = creer_alertes(base, boulangerie, document, redacteur)
-    return {"statut": "validee", "nb_lignes": len(lignes), "nb_alertes": len(alertes)}
+    resultat = {"statut": "validee", "nb_lignes": len(lignes), "nb_alertes": len(alertes)}
+    return resultat, (facture if alertes else None)

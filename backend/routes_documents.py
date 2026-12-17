@@ -22,6 +22,7 @@ from typing import Literal
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from pydantic import BaseModel
 
+import alertes
 import documents
 from agents.agent import ErreurAgent
 from agents.agent_lecture import TAILLE_MAX, AgentLecture
@@ -127,15 +128,20 @@ def confirmer_type(document_id: int, demande: DemandeType, base: BaseDonnees = D
 
 
 @router.post("/{document_id}/validation")
-def valider(document_id: int, demande: DemandeValidation, base: BaseDonnees = Depends(base_ou_503),
-            client=Depends(client_ia_ou_none)) -> dict:
+def valider(document_id: int, demande: DemandeValidation, taches: BackgroundTasks,
+            base: BaseDonnees = Depends(base_ou_503), client=Depends(client_ia_ou_none)) -> dict:
     """Valide (prix enregistrés, alertes créées) ou refuse le document.
 
-    Choix : la rédaction des alertes marche aussi sans IA (client None) : les
-    textes modèles du #31 prennent le relais. Valider ne dépend donc jamais de l'IA.
+    Choix (relecture d'Aïssatou, PR #57) : le boulanger n'attend jamais l'IA.
+    Les alertes sont créées tout de suite avec les textes modèles du #31 ; si
+    une IA est réglée, elle rédige ensuite en arrière-plan, et ses textes
+    remplacent les modèles s'ils passent le contrôle des chiffres.
     """
     try:
-        return documents.valider_document(base, document_id, demande.reponse, AgentRedaction(client),
-                                          demande.corrections, demande.date_document)
+        resultat, facture = documents.valider_document(base, document_id, demande.reponse,
+                                                       demande.corrections, demande.date_document)
     except (documents.DocumentInconnu, documents.DejaTraite, ErreurBase) as erreur:
         raise traduire(erreur) from erreur
+    if facture and client is not None:
+        taches.add_task(alertes.rediger_alertes, base, facture["boulangerie"], facture, AgentRedaction(client))
+    return resultat
