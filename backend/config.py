@@ -4,9 +4,10 @@ Règle du projet : aucune clé ni aucun mot de passe dans le code. Les valeurs
 sensibles vivent dans le fichier .env (ignoré par git) ; le modèle sans vraie
 valeur est .env.example, à la racine du dépôt.
 
-Ce module est volontairement minimal pour le ticket #6 : il ne lit que
-l'adresse du front. Les clés (Gemini, Supabase) seront ajoutées avec les
-tickets qui en ont besoin.
+Ce module est volontairement minimal : il ne lit que l'adresse du front
+(ticket #6), et la transforme en liste d'adresses autorisées pour le CORS
+(ticket #8). Les clés (IA, Supabase) seront ajoutées avec les tickets qui en
+ont besoin.
 """
 
 import os
@@ -27,4 +28,31 @@ load_dotenv(CHEMIN_ENV)
 # Adresse du front autorisée à appeler l'API (CORS, utilisé au ticket #8).
 # Choix : valeur par défaut = le serveur Vite local, pour que le projet démarre
 # sans .env. Ce n'est pas un secret, contrairement aux clés d'API.
+# Plusieurs adresses sont possibles, séparées par des virgules
+# (ex. « http://localhost:5173,https://mercuriale.onrender.com »).
 FRONTEND_URL: str = os.getenv("FRONTEND_URL", "http://localhost:5173")
+
+
+def origines_autorisees(valeur: str) -> list[str]:
+    """Transforme le texte de FRONTEND_URL en liste d'adresses pour le CORS.
+
+    Pourquoi une liste : le même serveur doit accepter les écrans lancés en
+    local (npm run dev) et les écrans en ligne sur Render, sans changer le code.
+
+    Choix de nettoyage :
+    - on retire les espaces autour de chaque adresse (« a, b » marche aussi) ;
+    - on retire la barre finale (« https://site.com/ » devient
+      « https://site.com ») : le navigateur envoie l'origine sans barre finale,
+      et une barre en trop ferait refuser la demande sans message clair ;
+    - on ignore les morceaux vides (virgule en trop à la fin).
+
+    Paramètre :
+        valeur : le texte lu dans FRONTEND_URL.
+    Retourne :
+        La liste des adresses autorisées, par exemple ["http://localhost:5173"].
+    """
+    return [adresse.strip().rstrip("/") for adresse in valeur.split(",") if adresse.strip()]
+
+
+# La liste prête à l'emploi, calculée une seule fois au démarrage du serveur.
+ORIGINES_AUTORISEES: list[str] = origines_autorisees(FRONTEND_URL)

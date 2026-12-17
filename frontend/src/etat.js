@@ -19,12 +19,27 @@ import { DONNEES_DEMO } from './demo/donnees.js'
 // pas de comptes : il viendra du compte connecté plus tard.
 export const BOULANGERIE = 'Fournil Varenne'
 
-// Mode démo : actif tant qu'aucune adresse d'API n'est configurée
-// (VITE_API_URL dans le .env), ou si l'adresse contient ?demo=1 comme dans la
-// démo des CMO. Choix : sans API, l'application ne peut rien afficher d'autre,
-// donc le mode démo est le comportement par défaut pendant la construction.
+// Adresse de notre serveur FastAPI (ticket #8), lue dans frontend/.env en
+// local et dans les réglages de Render en ligne. Vide si elle n'est pas réglée.
+// Choix : on retire les espaces et la barre finale, pour que
+// « http://localhost:8000/ » donne bien « http://localhost:8000/health ».
+// Attention : une variable VITE_ est recopiée dans le code envoyé au
+// navigateur, donc visible par tous. Jamais de clé ici, seulement une adresse.
+export const API_URL = (import.meta.env.VITE_API_URL || '').trim().replace(/\/+$/, '')
+
+// Vrai quand le serveur saura fournir les vraies données (alertes, prix,
+// documents). Choix : faux tant que les routes des tickets #19 et #31
+// n'existent pas. Sans ça, régler VITE_API_URL couperait la démo et les écrans
+// resteraient vides (remarque d'Aïssatou sur la PR #43).
+const DONNEES_DU_SERVEUR = false
+
+// Mode démo : données fictives des CMO. Actif tant que le serveur ne fournit
+// pas les données, s'il n'y a pas d'adresse d'API, ou si l'adresse de la page
+// contient ?demo=1 comme dans la démo des CMO.
+// Choix : l'adresse de l'API et le mode démo sont séparés. On peut ainsi
+// vérifier que le serveur répond (« API OK ») tout en gardant la démo.
 export const MODE_DEMO =
-  !import.meta.env.VITE_API_URL || new URLSearchParams(window.location.search).get('demo') === '1'
+  !DONNEES_DU_SERVEUR || !API_URL || new URLSearchParams(window.location.search).get('demo') === '1'
 
 /**
  * Copie profonde d'un objet de données (même technique que la démo).
@@ -49,6 +64,8 @@ function scanDeDepart() {
 export const etat = reactive({
   donnees: null, // réponse du serveur (ou données de démo) : alertes, prix, documents...
   erreur: null, // message si le serveur ne répond pas
+  api: 'non-configuree', // état de la connexion au serveur (#8) : non-configuree, verif, reveil, ok, erreur (voir api.js)
+  apiMessage: '', // message clair quand api vaut 'erreur'
   chargement: false, // vrai pendant un chargement
   majA: null, // heure de la dernière mise à jour
   acces: false, // vrai s'il faut afficher l'écran d'accès

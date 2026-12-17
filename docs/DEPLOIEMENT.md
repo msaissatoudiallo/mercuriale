@@ -48,6 +48,7 @@ Elles sont réglées **dans Render** (onglet Environment), **jamais dans le code
 | Variable | Où | Rôle |
 |---|---|---|
 | `PYTHON_VERSION` | serveur | version de Python (3.13.1) |
-| `FRONTEND_URL` | serveur | adresse des écrans, autorisée à parler au serveur |
+| `FRONTEND_URL` | serveur | adresse des écrans, autorisée à parler au serveur (CORS, #8) : `https://mercuriale.onrender.com`, sans barre finale. Plusieurs adresses possibles, séparées par des virgules |
 | `NODE_VERSION` | écrans | version de Node (22) |
+| `VITE_API_URL` | écrans | adresse du serveur, pour afficher « API OK » (#8) : `https://mercuriale-api.onrender.com`. Pas un secret, mais visible par tous dans le navigateur : jamais de clé dans une variable `VITE_`. Elle est lue au moment de la construction : après l'avoir ajoutée, relancer un déploiement des écrans |
 | `SUPABASE_URL`, `SUPABASE_KEY`, `GEMINI_API_KEY` | serveur | à ajouter quand le code s'en servira (#18, #19), jamais avec « Add from .env » |

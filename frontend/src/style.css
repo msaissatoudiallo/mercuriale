@@ -162,6 +162,37 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 }
 @media (hover: hover) { .bandeau-demo button:hover { background: rgba(255, 255, 255, 0.16); } }
 
+/* ---------- État de la connexion au serveur, dans le bandeau (ticket #8) ----------
+   Choix : les couleurs « vives » de la charte, déjà faites pour les fonds sombres
+   (points de la carte Encre) : vert = API OK, ambre = en cours, rouge = erreur.
+   flex-wrap : sur un petit téléphone, la pastille et le message passent à la
+   ligne au lieu de déborder de l'écran. */
+.bandeau-demo { flex-wrap: wrap; row-gap: 6px; }
+.etat-api {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding-left: 12px;
+  border-left: 1px solid rgba(255, 255, 255, 0.25);
+}
+/* Petit téléphone : la pastille passe à la ligne, le trait de séparation n'a plus de sens */
+@media (max-width: 599px) {
+  .etat-api { padding-left: 0; border-left: 0; }
+}
+.etat-api-point {
+  width: 8px; height: 8px; border-radius: 50%; flex: none;
+  background: var(--ambre-vif);
+}
+.etat-api-ok .etat-api-point { background: var(--pistache-vif); }
+.etat-api-erreur .etat-api-point { background: var(--danger-vif); }
+/* Message d'erreur complet : sur sa propre ligne, centré sous le bandeau */
+.etat-api-message {
+  flex-basis: 100%;
+  text-align: center;
+  font-weight: 500;
+  color: var(--encre-texte-clair);
+}
+
 /* ---------- Coque applicative (mobile d'abord, puis ordinateur) ---------- */
 .coque {
   min-height: 100dvh;

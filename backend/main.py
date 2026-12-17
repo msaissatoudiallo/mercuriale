@@ -4,11 +4,17 @@ Ce fichier crée l'application et expose la route /health. C'est le squelette
 du ticket #6 : il prouve que le serveur démarre et répond, avant d'y ajouter
 la lecture des documents, les calculs et les alertes.
 
+Ticket #8 : ajoute la règle CORS, qui autorise les écrans Vue.js (servis à une
+autre adresse que l'API) à appeler ce serveur.
+
 Lancer le serveur (depuis le dossier backend/) :
     uvicorn main:app --reload --port 8000
 """
 
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from config import ORIGINES_AUTORISEES
 
 # Choix : un titre et une description explicites. FastAPI les affiche dans la
 # documentation automatique (/docs), que le ticket #6 demande de rendre visible.
@@ -16,6 +22,25 @@ app = FastAPI(
     title="Mercuriale API",
     description="Surveillance des prix d'achat d'une boulangerie artisanale.",
     version="0.1.0",
+)
+
+# CORS : par sécurité, un navigateur refuse qu'une page (ici les écrans, sur
+# localhost:5173 ou mercuriale.onrender.com) lise la réponse d'un autre site
+# (l'API, sur localhost:8000 ou mercuriale-api.onrender.com), sauf si ce
+# serveur l'autorise. On autorise seulement nos propres écrans.
+# Choix :
+# - allow_origins : la liste lue dans FRONTEND_URL, jamais « * » (tout le
+#   monde), pour qu'un autre site ne puisse pas se servir de notre API ;
+# - allow_methods : GET (lire) et POST (envoyer un document, une décision),
+#   les seules dont les écrans auront besoin ;
+# - allow_headers : Content-Type, pour envoyer du JSON ;
+# - allow_credentials=False : pas de cookie ni de connexion pour l'instant.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=ORIGINES_AUTORISEES,
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type"],
+    allow_credentials=False,
 )
 
 
