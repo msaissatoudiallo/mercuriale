@@ -1,0 +1,12 @@
+supplier_id,supplier_name,supplier_type,source_first_seen,date_first_seen
+back-europ,Back Europ,specialiste_boulangerie,liste_cmo,2026-12-16
+gabopla,Gabopla,specialiste_boulangerie,liste_cmo,2026-12-16
+legeay,Legeay,specialiste_boulangerie,liste_cmo,2026-12-16
+ducreux,Ducreux,specialiste_boulangerie,liste_cmo,2026-12-16
+metro,Metro,generaliste_restauration,liste_cmo,2026-12-16
+promocash,Promocash,generaliste_restauration,liste_cmo,2026-12-16
+transgourmet,Transgourmet,generaliste_restauration,liste_cmo,2026-12-16
+pomona,Pomona,generaliste_restauration,liste_cmo,2026-12-16
+sysco-france,Sysco France,generaliste_restauration,liste_cmo,2026-12-16
+brake-france,Brake France,generaliste_restauration,liste_cmo,2026-12-16
+moulin-de-la-vallee,Moulin de la Vallée,specialiste_boulangerie,facture_boulanger,2026-12-16
