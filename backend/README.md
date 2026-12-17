@@ -11,6 +11,12 @@ API en Python avec FastAPI : réception des documents, lecture par l'IA, calculs
 | `main.py` | L'application FastAPI et la route `GET /health` |
 | `config.py` | Lecture des variables d'environnement (aucune clé dans le code) |
 | `requirements.txt` | Les dépendances, avec leurs versions figées |
+| `calculs.py` | Les calculs des prix, repris du workflow des CMO (#20) : l'IA ne calcule jamais |
+| `agents/agent.py` | Classe mère `Agent` (#18) : température 0, réponse JSON vérifiée, deuxième essai, prompts lus dans `prompts/`. Interface `ClientIA`, que chaque fournisseur d'IA implémente |
+| `agents/agent_lecture.py` | `AgentLecture` (#18) : lit une facture ou un devis, dit si le document est du bon type |
+| `prompts/` | Les prompts, en fichiers texte, jamais dans le code (voir `prompts/README.md`) |
+| `sql/creer_la_base.sql` | Création de la base Supabase (#22) |
+| `tests/` | Tests automatiques : `python -m unittest discover tests` |
 
 ## Lancer le serveur en local
 
