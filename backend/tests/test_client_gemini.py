@@ -13,8 +13,9 @@ from types import SimpleNamespace
 from agents.agent_lecture import AgentLecture
 from agents.choix_client import creer_client
 from agents.client_gemini import ClientGemini
-from test_agent_lecture import photo
-from test_documents import reponse
+# « tests.test_... » : marche avec unittest et avec pytest (voir test_documents.py)
+from tests.test_agent_lecture import photo
+from tests.test_documents import reponse
 
 
 class ErreurGoogle(Exception):

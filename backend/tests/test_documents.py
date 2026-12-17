@@ -23,10 +23,13 @@ from agents.agent_lecture import AgentLecture
 from main import app
 from routes_alertes import base_ou_503
 from routes_documents import client_ia_ou_none
-from test_agent_lecture import REPONSE_LEDUC, FauxClient, photo
+# Choix : « tests.test_... » et non « test_... », pour que ces imports marchent
+# avec unittest (README) ET avec pytest (remarque de Jane sur la PR #57). Le
+# dossier tests/ est un paquet (__init__.py) : pytest ne trouve pas « test_... ».
+from tests.test_agent_lecture import REPONSE_LEDUC, FauxClient, photo
 from agents.agent_redaction import AgentRedaction
-from test_alertes import FACTURE, creer, fausse_base
-from test_alertes import FauxClient as FauxRedacteur
+from tests.test_alertes import FACTURE, creer, fausse_base
+from tests.test_alertes import FauxClient as FauxRedacteur
 
 # L'historique : le beurre payé 8,20 €/kg chez Leduc le 09/11 (comme dans la démo
 # des CMO). La facture F-2026-1240 le passe à 9,30 €/kg : une hausse à signaler.
