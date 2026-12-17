@@ -9,11 +9,14 @@ Trois étapes, reprises du workflow n8n des CMO (étapes 8, 9 et « App ») :
 Rien n'est jamais envoyé au fournisseur ni commandé : une décision est une note.
 """
 
+import logging
 from datetime import date, datetime, timedelta, timezone
 
 from agents.agent_redaction import AgentRedaction
 from base_donnees import BaseDonnees, ErreurBase
 from calculs import arrondi_js, calculer_alertes, meme_produit, nombre
+
+journal = logging.getLogger(__name__)
 
 CHOIX = ("Négocier", "Changer de fournisseur", "Garder")
 
@@ -59,6 +62,25 @@ def boulangerie_courante(base: BaseDonnees) -> dict:
 
 # ---------- 1. Créer les alertes d'une facture validée ----------
 
+def _calculer(base: BaseDonnees, boulangerie: dict, document: dict) -> tuple[list[dict], dict]:
+    """Les alertes calculées pour ce document, et les contacts des fournisseurs.
+
+    Ajout #19 (Melvyn) : sorti de creer_alertes(), sans rien changer au calcul,
+    pour que rediger_alertes() refasse exactement le même calcul en arrière-plan.
+    """
+    ici = f"eq.{boulangerie['id']}"
+    fournisseurs = {f["id"]: f for f in base.lire("fournisseurs", boulangerie_id=ici)}
+
+    def lire_lignes(table: str) -> list[dict]:
+        """Les lignes n'ont que fournisseur_id ; les calculs ont aussi besoin du nom."""
+        lignes = base.lire(table, boulangerie_id=ici, order="date_document.desc", limit=LIMITE_LIGNES)
+        return [{**ligne, "fournisseur": fournisseurs.get(ligne["fournisseur_id"], {}).get("nom")} for ligne in lignes]
+
+    calculees = calculer_alertes(document, lire_lignes("lignes_facture"), lire_lignes("lignes_devis"))
+    contacts = {identifiant: f.get("contact") for identifiant, f in fournisseurs.items()}
+    return calculees, contacts
+
+
 def creer_alertes(base: BaseDonnees, boulangerie: dict, document: dict, redacteur: AgentRedaction) -> list[dict]:
     """Calcule, rédige et enregistre les alertes d'une facture validée.
 
@@ -76,25 +98,52 @@ def creer_alertes(base: BaseDonnees, boulangerie: dict, document: dict, redacteu
     if deja:
         return deja
 
-    ici = f"eq.{boulangerie['id']}"
-    fournisseurs = {f["id"]: f for f in base.lire("fournisseurs", boulangerie_id=ici)}
-
-    def lire_lignes(table: str) -> list[dict]:
-        """Les lignes n'ont que fournisseur_id ; les calculs ont aussi besoin du nom."""
-        lignes = base.lire(table, boulangerie_id=ici, order="date_document.desc", limit=LIMITE_LIGNES)
-        return [{**ligne, "fournisseur": fournisseurs.get(ligne["fournisseur_id"], {}).get("nom")} for ligne in lignes]
-
-    calculees = calculer_alertes(document, lire_lignes("lignes_facture"), lire_lignes("lignes_devis"))
+    calculees, contacts = _calculer(base, boulangerie, document)
     if not calculees:
         return []
 
-    contacts = {identifiant: f.get("contact") for identifiant, f in fournisseurs.items()}
     textes = redacteur.rediger(calculees, boulangerie["nom"], contacts)
     return base.ajouter("alertes", [
         {**{colonne: alerte.get(colonne) for colonne in COLONNES_CALCULS}, **texte,
          "boulangerie_id": boulangerie["id"], "document_id": document["id"]}
         for alerte, texte in zip(calculees, textes)
     ])
+
+
+def rediger_alertes(base: BaseDonnees, boulangerie: dict, document: dict, redacteur: AgentRedaction) -> int:
+    """Remplace les textes modèles des alertes d'un document par ceux de l'IA.
+
+    Ajout #19 (Melvyn, demandé par Aïssatou) : à la validation, les alertes sont
+    enregistrées tout de suite avec les textes modèles (AgentRedaction(None)),
+    pour que le boulanger n'attende pas l'IA. Cette fonction tourne ensuite en
+    arrière-plan : l'IA rédige, le code vérifie chaque chiffre (comme dans
+    creer_alertes), et les textes acceptés remplacent les modèles.
+
+    Choix : elle ne lève jamais d'erreur (personne n'attend sa réponse). Si
+    l'IA ou la base ne répond pas, les textes modèles restent : l'alerte est
+    déjà là, complète et juste.
+    Retourne le nombre d'alertes mises à jour.
+    """
+    try:
+        enregistrees = sorted(base.lire("alertes", document_id=f"eq.{document['id']}"), key=lambda a: a["id"])
+        if not enregistrees or redacteur.client is None:
+            return 0
+        calculees, contacts = _calculer(base, boulangerie, document)
+        textes = redacteur.rediger(calculees, boulangerie["nom"], contacts)
+        mises_a_jour = 0
+        for ligne, alerte, texte in zip(enregistrees, calculees, textes):
+            # Sécurité : on ne met à jour que la même alerte (même produit), au cas
+            # où une autre facture aurait été validée entre-temps
+            if ligne.get("produit") != alerte.get("produit") or not texte["redaction_ia_conservee"]:
+                continue
+            base.modifier("alertes", {champ: texte[champ] for champ in
+                                      ("alerte", "doutes", "message_negociation", "sources", "redaction_ia_conservee")},
+                          id=f"eq.{ligne['id']}")
+            mises_a_jour += 1
+        return mises_a_jour
+    except Exception as erreur:  # arrière-plan : on note, on ne plante pas
+        journal.warning("Rédaction des alertes en arrière-plan impossible (%s).", type(erreur).__name__)
+        return 0
 
 
 # ---------- 2. Préparer l'écran ----------
