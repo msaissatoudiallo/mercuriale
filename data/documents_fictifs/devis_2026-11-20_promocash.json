@@ -1,0 +1,31 @@
+{
+  "type_document": "devis",
+  "fournisseur_nom": "Promocash",
+  "fournisseur_slug": "promocash",
+  "numero_document": "PC-DEV-2026-7701",
+  "date_document": "2026-11-20",
+  "demo": true,
+  "lignes": [
+    {
+      "libelle_exact": "Farine de blé type 55, offre Caroline 1kg",
+      "produit": "Farine T55",
+      "product_id": "farine-t55-standard",
+      "quantite": 1,
+      "poids_ou_volume_unitaire": 1,
+      "unite_contenance": "kg",
+      "nb_unites_par_colis": 1,
+      "ht_ou_ttc_source": "HT",
+      "taux_tva": 0.055,
+      "confiance": 0.7,
+      "doute": true,
+      "motif_doute": "HT/TTC non précisé par la source (SOURCES_PRIX.md, note 2) : HT supposé",
+      "type_prix": "promo",
+      "date_fin_validite": "2026-12-31",
+      "prix_unitaire_ht": 0.55,
+      "montant_ht": 0.55,
+      "unite_base": "kg",
+      "quantite_base": 1,
+      "prix_par_unite_base": 0.55
+    }
+  ]
+}
