@@ -9,11 +9,13 @@
   réponse de leur serveur (alertes à décider, prix, documents à valider...).
   Nos écrans fonctionnent ainsi avant que notre API FastAPI soit prête, et
   l'API n'aura qu'à renvoyer la même forme.
+  Une correction (#49) : semaine.a_gagner vaut 265 (beurre 242 + crème 23) au lieu
+  de 474, pour être égal à la somme des alertes à décider, comme dans leur calcul n8n.
 */
 
 export const DONNEES_DEMO = {
   genere_le: '2026-12-14T13:35:25.348Z',
-  semaine: { hausse_mensuelle: 283, a_gagner: 474, produits: ['Beurre de tourage 82 %', 'Sucre semoule', 'Crème 35 %'] },
+  semaine: { hausse_mensuelle: 283, a_gagner: 265, produits: ['Beurre de tourage 82 %', 'Sucre semoule', 'Crème 35 %'] },
   a_decider: [
     {
       id: 105, type_alerte: 'hausse_et_ailleurs', produit: 'Beurre de tourage 82 %', fournisseur: 'Grossiste Leduc',
