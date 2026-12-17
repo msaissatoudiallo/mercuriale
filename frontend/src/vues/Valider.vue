@@ -30,7 +30,7 @@ import FeuilleCorrection from '../composants/valider/FeuilleCorrection.vue'
 import LigneLue from '../composants/valider/LigneLue.vue'
 import { envoyerValidation } from '../actions.js'
 import { etat } from '../etat.js'
-import { dateCourte, dateFr, estSuspect } from '../outils/formats.js'
+import { dateCourte, dateFr, estSuspect, libelleTypeDoc } from '../outils/formats.js'
 import { ICONE_BOUCLIER, ICONE_INFO, ICONE_OK, ICONE_PHOTO, RETOUR } from '../outils/icones.js'
 
 const route = useRoute()
@@ -68,7 +68,7 @@ const attendre = computed(() => v.value.attendre)
 // Une date douteuse : on propose de la corriger
 const dateDouteuse = computed(() => !!v.value.avertissement && /date/i.test(v.value.avertissement))
 
-const typeDoc = computed(() => (v.value.type_document === 'facture' ? 'Facture' : 'Tarif'))
+const typeDoc = computed(() => libelleTypeDoc(v.value.type_document))
 
 // Les lignes à vérifier passent en premier (le numéro « i » envoyé au serveur ne change pas)
 const lignes = computed(() => (v.value.lignes || []).map((l, idx) => (l.i === undefined ? { ...l, i: idx } : l)))

@@ -12,7 +12,7 @@
   sachent pas s'ils parlent à la démo ou au vrai serveur.
 */
 
-import { MODE_DEMO, annoncer, cloner, demoRecalculerSemaine, donneesDemo, etat, publierDemo, reafficher } from './etat.js'
+import { MODE_DEMO, annoncer, cloner, demoRecalculerSemaine, donneesDemo, etat, publierDemo, reafficher, recommencerScan } from './etat.js'
 import { correctionsAEnvoyer } from './outils/corrections.js'
 import { eur } from './outils/formats.js'
 
@@ -157,4 +157,220 @@ export function basculerApercu(id) {
     return
   }
   etat.apercus[id] = { statut: 'absent', ouvert: true }
+}
+
+// ---------- Scanner : choix et envoi des documents ----------
+
+// Taille maximale d'un PDF : la démo des CMO avait 10 Mo (limite de n8n).
+// Nous gardons 10 Mo, une limite raisonnable aussi pour notre API.
+const TAILLE_MAX = 10 * 1024 * 1024
+
+/** Vrai si le fichier est une photo ou un PDF assez léger. */
+function fichierAccepte(f) {
+  return /^image\//.test(f.type) || (f.type === 'application/pdf' && f.size <= TAILLE_MAX)
+}
+
+/**
+ * Un seul fichier choisi (photo prise ou fichier importé) : on prépare
+ * l'aperçu, le boulanger vérifie que c'est lisible avant d'envoyer.
+ * Repris de choisirFichier() de la démo. Le type n'est plus deviné d'après
+ * le nom du fichier : il vient du choix Facture / Devis en haut du Scanner.
+ */
+export function choisirFichier(fichier, origine) {
+  if (!fichier) return
+  const s = etat.scan
+  if (!/^image\//.test(fichier.type) && fichier.type !== 'application/pdf') {
+    s.erreur = "Ce format n'est pas pris en charge. Envoyez une photo ou un PDF."
+    return
+  }
+  if (fichier.type === 'application/pdf' && fichier.size > TAILLE_MAX) {
+    s.erreur = 'Ce PDF dépasse 10 Mo. Envoyez seulement les pages utiles (ou une photo).'
+    return
+  }
+  if (s.apercu) URL.revokeObjectURL(s.apercu)
+  s.fichier = fichier
+  s.origine = origine === 'photo' ? 'photo' : 'import'
+  s.apercu = /^image\//.test(fichier.type) ? URL.createObjectURL(fichier) : null
+  s.erreur = null
+  s.statut = 'pret'
+}
+
+/**
+ * Plusieurs fichiers choisis ou déposés : envoi groupé, un par un, dans
+ * l'ordre des noms (« facture 2 » avant « facture 10 »).
+ * Repris de choisirFichiers() de la démo.
+ */
+export function choisirFichiers(liste) {
+  const tous = Array.from(liste || [])
+  const fichiers = tous.filter(fichierAccepte)
+  const s = etat.scan
+  if (!fichiers.length) {
+    s.erreur = 'Format non pris en charge ou PDF de plus de 10 Mo. Envoyez des photos ou des PDF plus légers.'
+    return
+  }
+  if (fichiers.length === 1) {
+    choisirFichier(fichiers[0])
+    return
+  }
+  const ecartes = tous.length - fichiers.length
+  fichiers.sort((a, b) => a.name.localeCompare(b.name, 'fr', { numeric: true }))
+  s.lot = fichiers.map((f) => ({ fichier: f, type: s.type, statut: 'attente', message: null }))
+  s.statut = 'lot'
+  s.erreur = ecartes ? ecartes + ' fichier' + (ecartes > 1 ? 's' : '') + ' écarté' + (ecartes > 1 ? 's' : '') + ' (format non pris en charge ou PDF de plus de 10 Mo).' : null
+  s.lotEnCours = false
+  s.lotFini = false
+}
+
+/**
+ * Mode démo seulement : le document a-t-il été envoyé dans le mauvais
+ * tunnel ? On le devine au nom du fichier (« devis_bocage.pdf » envoyé comme
+ * facture). Le vrai contrôle sera fait par l'agent de lecture (ticket #18),
+ * qui lit le type imprimé sur le document. Renvoie le message de refus, ou null.
+ */
+function demoMauvaisType(nom, type) {
+  const nomBas = String(nom || '').toLowerCase()
+  if (type === 'facture' && /devis|tarif|catalogue|mercuriale/.test(nomBas)) {
+    return "Ce document ressemble à un devis, pas à une facture. Rien n'est enregistré : renvoyez-le avec « Devis »."
+  }
+  if (type === 'devis' && /factur/.test(nomBas)) {
+    return "Ce document ressemble à une facture, pas à un devis. Rien n'est enregistré : renvoyez-le avec « Facture »."
+  }
+  return null
+}
+
+/**
+ * Mode démo : ajoute un document lu à « À valider », avec deux lignes
+ * fictives. Repris de demoAjouterDocument() de la démo. Renvoie le document.
+ */
+function demoAjouterDocument(nomFichier, type) {
+  const demo = donneesDemo()
+  if (!demo) return null
+  const nouvId = Math.floor(Date.now() % 100000)
+  const doc = {
+    id: nouvId, source: 'app', qualite_image: 'nette', avertissement: null, informations: null, attendre: null,
+    fournisseur: 'Fournisseur démo',
+    type_document: type,
+    numero_document: 'DEMO-' + String(nouvId).slice(-3),
+    date_document: new Date().toISOString().slice(0, 10),
+    nb_lignes: 2, nb_doutes: 0, nom_fichier: nomFichier,
+    lignes: [
+      { produit: 'Beurre de tourage 82 %', libelle_exact: 'PLAQ BEUR 82% 2KG', quantite: 5, prix_unitaire_ht: 17.4, montant_ht: 87, prix_par_unite_base: 8.7, unite_base: 'kg', doute: false, motif_doute: null },
+      { produit: 'Farine T65', libelle_exact: 'FARINE T65 SAC 25KG', quantite: 4, prix_unitaire_ht: 20.5, montant_ht: 82, prix_par_unite_base: 0.82, unite_base: 'kg', doute: false, motif_doute: null },
+    ],
+  }
+  demo.a_valider = demo.a_valider || []
+  demo.a_valider.push(doc)
+  publierDemo()
+  return doc
+}
+
+/**
+ * « Envoyer à Mercuriale » : envoie le document choisi, puis suit sa lecture.
+ * En mode démo, l'envoi prend 450 ms et la lecture 1,5 s (valeurs de la
+ * démo). Le résultat est rangé dans s.suivi.resultat :
+ *   - { genre: 'valider', id, doc } : lu, à valider ;
+ *   - { genre: 'mauvais-type', message } : envoyé dans le mauvais tunnel.
+ * La démo des CMO interrogeait n8n toutes les quelques secondes pour trouver
+ * le résultat ; notre API pourra le renvoyer directement (ticket #19).
+ */
+export function envoyerDocument() {
+  const s = etat.scan
+  if (!s.fichier || s.statut === 'envoi') return
+  s.statut = 'envoi'
+  s.erreur = null
+  annoncer('Envoi en cours…')
+  if (!MODE_DEMO) {
+    s.statut = 'pret'
+    s.erreur = "L'envoi n'est pas encore branché sur notre serveur (ticket #19)."
+    return
+  }
+  const nom = s.fichier.name || 'document'
+  const type = s.type
+  setTimeout(() => {
+    s.statut = 'envoye'
+    s.suivi = { resultat: null, anime: false, minuteur: null }
+    reafficher()
+    annoncer('Document envoyé.')
+    // La lecture : le document est refusé s'il n'est pas du bon type, sinon il passe « à valider »
+    const suivi = s.suivi
+    suivi.minuteur = setTimeout(() => {
+      const refus = demoMauvaisType(nom, type)
+      if (refus) {
+        suivi.resultat = { genre: 'mauvais-type', message: refus }
+        annoncer('Document refusé. ' + refus)
+      } else {
+        const doc = demoAjouterDocument(nom, type)
+        suivi.resultat = { genre: 'valider', id: doc.id, doc }
+        annoncer('Lecture terminée. À vous de valider.')
+      }
+      suivi.anime = true
+    }, 1500)
+  }, 450)
+}
+
+/**
+ * « Renvoyer comme devis » (ou facture) après un refus pour mauvais type :
+ * on garde le même fichier, on change le type et on renvoie.
+ */
+export function renvoyerAutreType() {
+  const s = etat.scan
+  s.type = s.type === 'facture' ? 'devis' : 'facture'
+  s.suivi = null
+  s.statut = 'pret'
+  envoyerDocument()
+}
+
+/**
+ * Envoi groupé : les documents partent un par un, dans l'ordre. Un document
+ * déjà envoyé n'est pas renvoyé (utile pour « Renvoyer les échecs »).
+ * Repris de envoyerLot() de la démo.
+ */
+export function envoyerLot() {
+  const s = etat.scan
+  s.lotEnCours = true
+  s.lotFini = false
+  let i = 0
+  const suivant = () => {
+    const item = s.lot && s.lot[i]
+    if (!item) {
+      s.lotEnCours = false
+      s.lotFini = true
+      annoncer('Envoi groupé terminé.')
+      return
+    }
+    if (item.statut === 'ok') {
+      i++
+      suivant()
+      return
+    }
+    item.statut = 'envoi'
+    if (!MODE_DEMO) {
+      item.statut = 'erreur'
+      item.message = "L'envoi n'est pas encore branché sur notre serveur (ticket #19)."
+      i++
+      setTimeout(suivant, 0)
+      return
+    }
+    setTimeout(() => {
+      const refus = demoMauvaisType(item.fichier.name, item.type)
+      if (refus) {
+        item.statut = 'erreur'
+        item.message = refus
+      } else {
+        demoAjouterDocument(item.fichier.name, item.type)
+        item.statut = 'ok'
+        item.message = null
+      }
+      i++
+      setTimeout(suivant, 350)
+    }, 350)
+  }
+  suivant()
+}
+
+/** « Scanner un autre document » : retour au départ du Scanner, en gardant le type choisi. */
+export function autreDocument() {
+  const type = etat.scan.type
+  recommencerScan()
+  etat.scan.type = type
 }

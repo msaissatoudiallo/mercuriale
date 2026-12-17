@@ -96,3 +96,12 @@ export function defiler(cible, bloc) {
   var reduit = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   cible.scrollIntoView({ behavior: reduit ? 'auto' : 'smooth', block: bloc || 'start' });
 }
+
+/**
+ * Libellé d'un type de document : « Facture », « Devis » ou « Tarif ».
+ * La démo des CMO ne connaissait que facture et tarif ; nous ajoutons le
+ * devis, puisque le Scanner a maintenant deux entrées (décision du call CMO).
+ */
+export function libelleTypeDoc(type) {
+  return type === 'facture' ? 'Facture' : type === 'devis' ? 'Devis' : 'Tarif';
+}

@@ -10,7 +10,7 @@
 <script setup>
 import Icone from '../Icone.vue'
 import { CHEVRON, ICONE_BOUCLIER, ICONE_DOC } from '../../outils/icones.js'
-import { dateCourte, estSuspect } from '../../outils/formats.js'
+import { dateCourte, estSuspect, libelleTypeDoc } from '../../outils/formats.js'
 
 defineProps({
   // Les documents à valider (donnees.a_valider)
@@ -64,7 +64,7 @@ function aVerifier(v) {
                  entier à la ligne si la place manque, jamais coupé (choix de la démo) -->
             <span class="rang-sous meta-doc">
               <span class="meta-doc-in">
-                <span>{{ (v.type_document === 'facture' ? 'Facture' : 'Tarif') + (v.date_document ? ' du ' + dateCourte(v.date_document) : '') + ' ' }}</span>
+                <span>{{ libelleTypeDoc(v.type_document) + (v.date_document ? ' du ' + dateCourte(v.date_document) : '') + ' ' }}</span>
                 <span>{{ v.nb_lignes + ' ligne' + (v.nb_lignes > 1 ? 's' : '') + ' ' }}</span>
                 <span v-if="v.numero_document">{{ 'n° ' + v.numero_document }}</span>
               </span>

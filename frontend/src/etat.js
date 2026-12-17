@@ -40,7 +40,9 @@ export function cloner(o) {
  * Utilisé au démarrage et quand on réinitialise la démo.
  */
 function scanDeDepart() {
-  return { type: 'Facture', origine: null, fichier: null, apercu: null, statut: 'choix', erreur: null, lot: null, lotEnCours: false, lotFini: false }
+  // type : « facture » ou « devis », choisi par le boulanger en haut du Scanner
+  // statut : choix (départ), pret (aperçu), envoi, envoye, lot (plusieurs fichiers)
+  return { type: 'facture', origine: null, fichier: null, apercu: null, statut: 'choix', erreur: null, lot: null, lotEnCours: false, lotFini: false, suivi: null }
 }
 
 // L'état lui-même : mêmes champs que la démo, pour reprendre ses écrans tels quels
@@ -152,6 +154,17 @@ export function libererApercus() {
 }
 
 /**
+ * Remet le Scanner au départ : on libère l'aperçu de la photo et on arrête
+ * le suivi de lecture en cours. Repris de recommencerScan() de la démo.
+ */
+export function recommencerScan() {
+  const s = etat.scan
+  if (s.apercu) URL.revokeObjectURL(s.apercu)
+  if (s.suivi) clearTimeout(s.suivi.minuteur)
+  etat.scan = scanDeDepart()
+}
+
+/**
  * Bouton « Réinitialiser » du bandeau de démo : on repart des données
  * d'origine et on efface tout ce que l'utilisateur a fait (décisions,
  * corrections, envois).
@@ -164,7 +177,7 @@ export function demoReinitialiser() {
   etat.dates = {}
   etat.resultats = {}
   libererApercus()
-  etat.scan = scanDeDepart()
+  recommencerScan()
   etat.majA = new Date()
   annoncer('Mode démo réinitialisé.')
 }
