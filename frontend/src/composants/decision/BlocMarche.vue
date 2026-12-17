@@ -102,8 +102,9 @@ const cleDetail = computed(() => 'marche-' + props.alerte.id)
       </div>
       <div class="marche-case" :class="{ hausse: evo >= 1, baisse: evo <= -1 }">
         <span class="chiffre" :style="couleur(evo)">{{ signe(evo) }}</span>
-        <span v-if="r && Number(r.prix_kg) > 0" class="chiffre-euros">{{ '≈ ' + prixU(r.prix_kg, alerte.unite) }}</span>
         <span class="legende">le marché, {{ periode }}</span>
+        <!-- Pas le prix du marché : le prix du boulanger s'il avait suivi le marché (#58) -->
+        <span v-if="r && Number(r.prix_kg) > 0" class="legende">À ce rythme, vous paieriez <b style="white-space: nowrap">{{ '≈ ' + prixU(r.prix_kg, alerte.unite) }}</b></span>
       </div>
     </div>
     <p class="marche-verdict">{{ verdict }}</p>
