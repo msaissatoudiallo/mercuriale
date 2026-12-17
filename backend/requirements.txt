@@ -10,5 +10,8 @@ uvicorn[standard]==0.57.0
 # Lecture du fichier .env (aucune clé dans le code)
 python-dotenv==1.2.4
 
+# Appels à la base Supabase (#31) ; déjà installé par google-genai, version figée ici
+httpx2==2.18.1
+
 # Client IA retenu pour la lecture de documents (#18, choisi par le benchmark #23)
 google-genai==3.11.1
