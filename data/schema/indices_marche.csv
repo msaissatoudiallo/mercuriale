@@ -2,3 +2,5 @@ date,product_id,source,valeur,unite,serie_source
 2026-12-15,beurre-plaquette-standard,RNM,13.50,EUR/kg,RNM beurre plaquette 250g
 2026-11-30,farine-t55-standard,INSEE,94.66,indice_base_100_2025,INSEE 011814700 (farine de céréales, IPC - approximation de la T55)
 2026-09-01,sucre-blanc-standard,FranceAgriMer,503,EUR/tonne,Info'Sucre n°284 (bulletin du 30/10/2026, prix moyen UE de septembre 2026)
+2026-12-15,creme-liquide-35-standard,RNM,7.24,EUR/L,RNM crème UHT 30% (approximation de la 35%, pas de cotation conventionnelle 35%)
+2026-12-16,oeufs-cat-a-standard,RNM,0.3994,EUR/unite,RNM œufs coquille M poules au sol (39.94 EUR les 100)
