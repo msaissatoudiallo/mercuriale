@@ -9,6 +9,10 @@ API en Python avec FastAPI : réception des documents, lecture par l'IA, calculs
 | Fichier | Rôle |
 |---|---|
 | `main.py` | L'application FastAPI et la route `GET /health` |
+| `routes_alertes.py` | Les routes `GET /alertes` et `POST /decisions` (#31) |
+| `alertes.py` | Les règles des alertes et des décisions (#31). `creer_alertes()` est à appeler après la validation d'une facture (#19) |
+| `base_donnees.py` | Les appels à la base Supabase (#31) : lire, ajouter, modifier |
+| `agents/agent_redaction.py` | `AgentRedaction` (#31) : textes des alertes et message de négociation. Le code vérifie chaque chiffre et garde un modèle de secours |
 | `config.py` | Lecture des variables d'environnement (aucune clé dans le code) |
 | `requirements.txt` | Les dépendances, avec leurs versions figées |
 | `calculs.py` | Les calculs des prix, repris du workflow des CMO (#20) : l'IA ne calcule jamais |
@@ -51,6 +55,7 @@ Arrêter le serveur : `Ctrl + C`.
 |---|---|
 | http://localhost:8000/health | `{"status":"ok"}` |
 | http://localhost:8000/docs | la documentation automatique « Mercuriale API » |
+| http://localhost:8000/alertes | les alertes à décider (il faut `SUPABASE_URL` et `SUPABASE_KEY`, sinon « pas encore réglée ») |
 
 ## Variables d'environnement
 
