@@ -117,6 +117,37 @@ Gemini, ou basculer sur Mistral avec facturation activée). Ne pas présenter
 Gemini comme "la solution gratuite retenue" dans le rendu DevPost sans cette
 réserve.
 
+## Après le hackathon : passage en production (clients payants)
+
+Question posée par Audrey le 17/12, hors périmètre du rendu de vendredi mais
+à garder pour la suite du projet.
+
+Le choix ci-dessus est contraint par la règle du hackathon ("gratuit à
+l'usage"). **Cette contrainte disparaît dès que Mercuriale facture de vrais
+clients** : la question n'est plus "lequel est gratuit", mais "lequel est le
+plus fiable et le plus défendable sur le RGPD", et l'architecture `ClientIA`
+(Melvyn) rend le changement de fournisseur peu coûteux en code — un réglage
+dans le `.env`, pas une réécriture.
+
+**Proposition : tester Gemini et Mistral en conditions payantes avant de
+trancher**, plutôt que de décider à l'aveugle :
+
+- **Gemini payant** : option la plus sûre à court terme. On a déjà la preuve
+  que la lecture est bonne (100 % des prix justes sur ce jeu de test). Passer
+  au payant supprime à la fois le problème des CGU en UE et la limite de 20
+  requêtes/jour. Limite : les données continuent de partir aux États-Unis,
+  un point de friction RGPD qui existe déjà ailleurs dans le projet (Cloud
+  Act, Supabase).
+- **Mistral payant** : l'argument commercial RGPD le plus fort pour vendre à
+  des boulangers français (société française, pas de transfert hors UE,
+  opt-out d'entraînement). **Sa qualité de lecture n'a encore jamais été
+  mesurée** : bloqué jusqu'ici par l'absence de carte bancaire sur le compte
+  de test. À ajouter réellement au benchmark (coût minime) avant de le
+  recommander, pas seulement sur dossier.
+- **Groq** : écarté pour l'instant, pas une question de prix mais de
+  capacité : aucun modèle de vision stable disponible aujourd'hui. À
+  resurveiller si Groq relance une offre de vision en production.
+
 ## Regénérer ce benchmark
 
 ```bash
