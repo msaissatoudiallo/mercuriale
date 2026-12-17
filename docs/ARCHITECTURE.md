@@ -19,7 +19,7 @@ flowchart LR
         ST[("Stockage privé<br/>photos et PDF,<br/>effacés après validation")]
     end
 
-    IA["IA de lecture<br/>(choix au #23)"]
+    IA["IA de lecture<br/>Gemini (Google)"]
     INSEE["INSEE<br/>tendances du marché"]
     FO(["Fournisseurs"])
 
@@ -41,7 +41,7 @@ flowchart LR
 | Règle | Où elle se voit |
 |---|---|
 | **1. L'IA lit, le code calcule.** | L'IA ne fait que les étapes 4 et 5 : lire le document et renvoyer les lignes. Les prix au kilo, les hausses et les comparaisons sont calculés par le serveur (`backend/calculs.py`). Quand l'IA rédige une alerte, le code vérifie chaque chiffre. |
-| **2. Le boulanger valide.** | Étape 7 : rien n'est enregistré dans la base (étape 8) tant que le boulanger n'a pas validé. |
+| **2. Le boulanger valide.** | Étape 7 : aucun prix n'est enregistré (étape 8) tant que le boulanger n'a pas validé. Avant, les lignes lues par l'IA attendent dans le document, au statut « en attente ». |
 | **3. Rien n'est envoyé aux fournisseurs.** | Aucune flèche ne va de Mercuriale vers les fournisseurs. Le message de négociation est un brouillon : c'est le boulanger qui l'envoie (flèche en pointillés). |
 
 ## Qui parle à qui
@@ -64,8 +64,8 @@ Elles ne sont ni dans le code, ni dans le navigateur.
 |---|---|---|---|
 | Render (écrans et serveur) | gratuite | 0 € | le serveur s'endort après 15 minutes sans visite : le premier chargement prend environ 50 secondes |
 | Supabase (base et stockage) | gratuite | 0 € | taille limitée ; un projet inactif trop longtemps est mis en pause |
-| IA de lecture | gratuite si possible (#23) | 0 € visé | nombre d'appels limité par jour. Gemini gratuit n'est pas autorisé pour des utilisateurs européens (voir le document RGPD, #24) |
-| INSEE | publique | 0 € | données mensuelles, avec environ 2 mois de retard |
+| IA de lecture : Gemini (choix au #23) | gratuite | 0 € | nombre d'appels limité par jour. Gemini gratuit n'est pas autorisé pour des utilisateurs européens (voir le document RGPD, #24) |
+| INSEE | publique | 0 € | données mensuelles, publiées le mois suivant (le 17/12/2026, la dernière valeur de l'indice farine était celle de novembre) |
 
 Pour une vraie mise en service, il faudrait passer Render et Supabase en offre payante
 (quelques dizaines d'euros par mois), ce qui supprime la mise en veille.
