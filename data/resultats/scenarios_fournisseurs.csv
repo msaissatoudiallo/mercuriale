@@ -1,0 +1,7 @@
+product_id,quantite_mensuelle,meilleur_fournisseur,pire_fournisseur,cout_moyen_mensuel,economie_meilleur_fixe_pct,economie_meilleur_chaque_mois_pct,surcout_pire_fixe_pct
+farine-t55-standard,3000,promocash,back-europ,2272.48,10.1,10.1,9.0
+beurre-tourage-aop,250,gabopla,promocash,2216.96,3.9,3.9,2.9
+oeufs-cat-a-standard,3000,promocash,back-europ,1357.13,6.6,6.6,4.4
+creme-liquide-35-standard,150,back-europ,transgourmet,1093.43,3.4,3.7,5.0
+sucre-blanc-standard,400,promocash,back-europ,378.3,7.4,7.4,4.4
+TOTAL_PANIER,,,,7318.31,6.4,6.5,5.5
