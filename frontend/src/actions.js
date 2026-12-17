@@ -1,0 +1,376 @@
+/*
+  Actions du boulanger qui partent vers le serveur (ticket #21).
+
+  Reprend la partie « Actions serveur » de la démo des CMO (mini-app/index.html,
+  lignes 3323 à 3463). Pour l'instant, seul le mode démo est branché : chaque
+  action modifie les données de démo, après un petit délai (220 ms) qui imite
+  le temps de réponse d'un serveur, comme dans la démo. Les appels à notre API
+  FastAPI arriveront avec les tickets du backend (#19 pour la validation, #31
+  pour les décisions).
+
+  Choix : regrouper les actions dans un seul fichier, pour que les écrans ne
+  sachent pas s'ils parlent à la démo ou au vrai serveur.
+*/
+
+import { MODE_DEMO, annoncer, cloner, demoRecalculerSemaine, donneesDemo, etat, publierDemo, reafficher, recommencerScan } from './etat.js'
+import { correctionsAEnvoyer } from './outils/corrections.js'
+import { eur } from './outils/formats.js'
+
+// Délai qui imite la réponse d'un serveur en mode démo (même valeur que la démo)
+const DELAI_DEMO = 220
+
+/**
+ * Répond à un document ou à un message.
+ *   - reponse « vu » : le message (document déjà enregistré, point de la
+ *     semaine...) est lu, il disparaît d'Aujourd'hui ;
+ *   - sinon (« valider » ou « refuser ») : le document quitte la liste « À valider ».
+ * « extra » porte, pour une validation, les corrections du boulanger et la
+ * date corrigée : la démo les ignore, notre API les recevra (ticket #19).
+ * Renvoie une promesse, résolue quand la réponse est enregistrée.
+ * Repris de repondre() de la démo.
+ */
+export function repondre(id, reponse, extra = null) {
+  if (MODE_DEMO) {
+    return new Promise((resolve) => {
+      setTimeout(() => {
+        const demo = donneesDemo()
+        if (reponse === 'vu') {
+          demo.infos = (demo.infos || []).filter((m) => String(m.id) !== String(id))
+          if (demo.resume_semaine && String(demo.resume_semaine.id) === String(id)) demo.resume_semaine = null
+        } else {
+          demo.a_valider = (demo.a_valider || []).filter((v) => String(v.id) !== String(id))
+        }
+        publierDemo()
+        resolve({ ok: true })
+      }, DELAI_DEMO)
+    })
+  }
+  // Pas encore d'API : on le dit clairement plutôt que de faire semblant
+  return Promise.reject(new Error("API pas encore branchée (tickets #19 et #31)"))
+}
+
+/**
+ * Enregistre la décision du boulanger sur une alerte : « Négocier »,
+ * « Changer de fournisseur » ou « Garder ». Une seule décision par alerte ;
+ * « changer » vaut vrai quand il change d'avis.
+ * En mode démo : l'alerte quitte « À décider », la décision s'ajoute en tête
+ * des « Dernières décisions », et l'écran affiche « C'est noté ».
+ * Rien n'est jamais envoyé au fournisseur. Repris de envoyerDecision() de la démo.
+ * Renvoie une promesse, rejetée si la décision n'a pas pu être enregistrée.
+ */
+export function envoyerDecision(alerte, choix, changer) {
+  if (MODE_DEMO) {
+    return new Promise((resolve) => {
+      setTimeout(() => {
+        const demo = donneesDemo()
+        const aujourdhui = new Date().toISOString().slice(0, 10)
+        demo.a_decider = (demo.a_decider || []).filter((x) => String(x.id) !== String(alerte.id))
+        demo.decisions = (demo.decisions || []).filter((x) => String(x.alerte_id) !== String(alerte.id))
+        demo.decisions.unshift({ decision_id: Date.now(), alerte_id: alerte.id, produit: alerte.produit, fournisseur: alerte.fournisseur, choix, date: aujourdhui, alerte: cloner(alerte) })
+        demoRecalculerSemaine()
+        publierDemo()
+        etat.resultats[alerte.id] = { choix, alerte: cloner(alerte) }
+        etat.copie = false
+        reafficher()
+        annoncer('Décision enregistrée : ' + choix)
+        resolve({ ok: true })
+      }, DELAI_DEMO)
+    })
+  }
+  return Promise.reject(new Error("API pas encore branchée (ticket #31)"))
+}
+
+/**
+ * Envoie la réponse du boulanger sur un document lu : « valider » (avec ses
+ * corrections et la date corrigée) ou « refuser ». « reprendre » vaut vrai
+ * quand il refuse pour reprendre une photo floue.
+ * Pendant l'envoi, etat.validations[id] vaut { statut: 'envoi' } ; ensuite
+ * « validee » ou « refusee », et l'écran Valider affiche la réponse.
+ * Repris de envoyerValidation() de la démo. Renvoie une promesse, rejetée
+ * si la réponse n'a pas pu être envoyée (l'écran affiche alors l'erreur).
+ */
+export function envoyerValidation(id, reponse, reprendre = false) {
+  etat.sheet = null
+  etat.validations[id] = { statut: 'envoi' }
+  const extra = reponse === 'valider' ? { corrections: correctionsAEnvoyer(etat.corrections[id]), date_document: etat.dates[id] || null } : null
+  return repondre(id, reponse, extra)
+    .then(() => {
+      etat.validations[id] = { statut: reponse === 'valider' ? 'validee' : 'refusee', deja: false, expiree: false, reprendre }
+      reafficher()
+      annoncer(reponse === 'valider' ? 'Lecture validée.' : 'Lecture refusée.')
+    })
+    .catch((e) => {
+      delete etat.validations[id]
+      throw e
+    })
+}
+
+/**
+ * Aperçu fictif d'un document en mode démo : une image SVG qui ressemble à
+ * une facture, avec le fournisseur, le numéro et les premières lignes.
+ * Repris de demoCreerApercuUrl() de la démo. Renvoie une adresse temporaire
+ * (à libérer avec URL.revokeObjectURL, voir libererApercus dans etat.js).
+ */
+function demoCreerApercuUrl(v) {
+  // Les caractères < > & casseraient le SVG : on les retire
+  const propre = (s) => String(s).replace(/[<>&]/g, '')
+  const lignesSvg = (v && v.lignes ? v.lignes : []).slice(0, 6).map((l, idx) => {
+    const y = 178 + idx * 34
+    const lib = propre(String(l.libelle_exact || l.produit || '').slice(0, 32))
+    const mt = l.montant_ht !== null && l.montant_ht !== undefined ? eur(l.montant_ht) : '-'
+    return '<text x="36" y="' + y + '" font-family="monospace" font-size="13" fill="#141418">' + lib + '</text>' +
+      '<text x="524" y="' + y + '" text-anchor="end" font-family="monospace" font-size="13" fill="#141418">' + mt + '</text>'
+  }).join('')
+  const fourn = propre((v && v.fournisseur) || 'Fournisseur')
+  const num = propre((v && v.numero_document) || 'DEMO-001')
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 440">' +
+    '<rect width="560" height="440" fill="#FFFFFF"/>' +
+    '<rect x="20" y="20" width="520" height="400" rx="12" fill="#FAF9F5" stroke="#E8E4DC"/>' +
+    '<text x="36" y="64" font-family="sans-serif" font-size="22" font-weight="bold" fill="#141418">' + fourn + '</text>' +
+    '<text x="36" y="90" font-family="monospace" font-size="13" fill="#5C5B66">Document n° ' + num + ' · Aperçu démo</text>' +
+    '<line x1="36" y1="112" x2="524" y2="112" stroke="#D5D0C6"/>' +
+    '<text x="36" y="140" font-family="sans-serif" font-size="12" font-weight="bold" fill="#5C5B66">DÉSIGNATION</text>' +
+    '<text x="524" y="140" text-anchor="end" font-family="sans-serif" font-size="12" font-weight="bold" fill="#5C5B66">MONTANT HT</text>' +
+    lignesSvg +
+    '<text x="36" y="395" font-family="sans-serif" font-size="12" fill="#666570">Fournil Varenne · Document fictif (mode démo)</text></svg>'
+  return URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }))
+}
+
+/**
+ * Bouton « Voir le document envoyé » : ouvre ou ferme l'aperçu. Au premier
+ * clic, l'aperçu est chargé (statut « charge », puis « ok » ou « erreur »).
+ * Repris de basculerApercu() de la démo ; l'appel au vrai serveur arrivera
+ * avec le ticket #19.
+ */
+export function basculerApercu(id) {
+  const a = etat.apercus[id]
+  if (a && a.statut !== 'erreur') {
+    a.ouvert = !a.ouvert
+    return
+  }
+  etat.apercus[id] = { statut: 'charge', ouvert: true }
+  if (MODE_DEMO) {
+    const v = etat.donnees && (etat.donnees.a_valider || []).find((x) => String(x.id) === String(id))
+    setTimeout(() => {
+      etat.apercus[id] = { statut: 'ok', ouvert: true, url: demoCreerApercuUrl(v), pdf: false }
+    }, 200)
+    return
+  }
+  etat.apercus[id] = { statut: 'absent', ouvert: true }
+}
+
+// ---------- Scanner : choix et envoi des documents ----------
+
+// Taille maximale d'un PDF : la démo des CMO avait 10 Mo (limite de n8n).
+// Nous gardons 10 Mo, une limite raisonnable aussi pour notre API.
+const TAILLE_MAX = 10 * 1024 * 1024
+
+/** Vrai si le fichier est une photo ou un PDF assez léger. */
+function fichierAccepte(f) {
+  return /^image\//.test(f.type) || (f.type === 'application/pdf' && f.size <= TAILLE_MAX)
+}
+
+/**
+ * Un seul fichier choisi (photo prise ou fichier importé) : on prépare
+ * l'aperçu, le boulanger vérifie que c'est lisible avant d'envoyer.
+ * Repris de choisirFichier() de la démo. Le type n'est plus deviné d'après
+ * le nom du fichier : il vient du choix Facture / Devis en haut du Scanner.
+ */
+export function choisirFichier(fichier, origine) {
+  if (!fichier) return
+  const s = etat.scan
+  if (!/^image\//.test(fichier.type) && fichier.type !== 'application/pdf') {
+    s.erreur = "Ce format n'est pas pris en charge. Envoyez une photo ou un PDF."
+    return
+  }
+  if (fichier.type === 'application/pdf' && fichier.size > TAILLE_MAX) {
+    s.erreur = 'Ce PDF dépasse 10 Mo. Envoyez seulement les pages utiles (ou une photo).'
+    return
+  }
+  if (s.apercu) URL.revokeObjectURL(s.apercu)
+  s.fichier = fichier
+  s.origine = origine === 'photo' ? 'photo' : 'import'
+  s.apercu = /^image\//.test(fichier.type) ? URL.createObjectURL(fichier) : null
+  s.erreur = null
+  s.statut = 'pret'
+}
+
+/**
+ * Plusieurs fichiers choisis ou déposés : envoi groupé, un par un, dans
+ * l'ordre des noms (« facture 2 » avant « facture 10 »).
+ * Repris de choisirFichiers() de la démo.
+ */
+export function choisirFichiers(liste) {
+  const tous = Array.from(liste || [])
+  const fichiers = tous.filter(fichierAccepte)
+  const s = etat.scan
+  if (!fichiers.length) {
+    s.erreur = 'Format non pris en charge ou PDF de plus de 10 Mo. Envoyez des photos ou des PDF plus légers.'
+    return
+  }
+  if (fichiers.length === 1) {
+    choisirFichier(fichiers[0])
+    return
+  }
+  const ecartes = tous.length - fichiers.length
+  fichiers.sort((a, b) => a.name.localeCompare(b.name, 'fr', { numeric: true }))
+  s.lot = fichiers.map((f) => ({ fichier: f, type: s.type, statut: 'attente', message: null }))
+  s.statut = 'lot'
+  s.erreur = ecartes ? ecartes + ' fichier' + (ecartes > 1 ? 's' : '') + ' écarté' + (ecartes > 1 ? 's' : '') + ' (format non pris en charge ou PDF de plus de 10 Mo).' : null
+  s.lotEnCours = false
+  s.lotFini = false
+}
+
+/**
+ * Mode démo seulement : le document a-t-il été envoyé dans le mauvais
+ * tunnel ? On le devine au nom du fichier (« devis_bocage.pdf » envoyé comme
+ * facture). Le vrai contrôle sera fait par l'agent de lecture (ticket #18),
+ * qui lit le type imprimé sur le document. Renvoie le message de refus, ou null.
+ */
+function demoMauvaisType(nom, type) {
+  const nomBas = String(nom || '').toLowerCase()
+  if (type === 'facture' && /devis|tarif|catalogue|mercuriale/.test(nomBas)) {
+    return "Ce document ressemble à un devis, pas à une facture. Rien n'est enregistré : renvoyez-le avec « Devis »."
+  }
+  if (type === 'devis' && /factur/.test(nomBas)) {
+    return "Ce document ressemble à une facture, pas à un devis. Rien n'est enregistré : renvoyez-le avec « Facture »."
+  }
+  return null
+}
+
+/**
+ * Mode démo : ajoute un document lu à « À valider », avec deux lignes
+ * fictives. Repris de demoAjouterDocument() de la démo. Renvoie le document.
+ */
+function demoAjouterDocument(nomFichier, type) {
+  const demo = donneesDemo()
+  if (!demo) return null
+  const nouvId = Math.floor(Date.now() % 100000)
+  const doc = {
+    id: nouvId, source: 'app', qualite_image: 'nette', avertissement: null, informations: null, attendre: null,
+    fournisseur: 'Fournisseur démo',
+    type_document: type,
+    numero_document: 'DEMO-' + String(nouvId).slice(-3),
+    date_document: new Date().toISOString().slice(0, 10),
+    nb_lignes: 2, nb_doutes: 0, nom_fichier: nomFichier,
+    lignes: [
+      { produit: 'Beurre de tourage 82 %', libelle_exact: 'PLAQ BEUR 82% 2KG', quantite: 5, prix_unitaire_ht: 17.4, montant_ht: 87, prix_par_unite_base: 8.7, unite_base: 'kg', doute: false, motif_doute: null },
+      { produit: 'Farine T65', libelle_exact: 'FARINE T65 SAC 25KG', quantite: 4, prix_unitaire_ht: 20.5, montant_ht: 82, prix_par_unite_base: 0.82, unite_base: 'kg', doute: false, motif_doute: null },
+    ],
+  }
+  demo.a_valider = demo.a_valider || []
+  demo.a_valider.push(doc)
+  publierDemo()
+  return doc
+}
+
+/**
+ * « Envoyer à Mercuriale » : envoie le document choisi, puis suit sa lecture.
+ * En mode démo, l'envoi prend 450 ms et la lecture 1,5 s (valeurs de la
+ * démo). Le résultat est rangé dans s.suivi.resultat :
+ *   - { genre: 'valider', id, doc } : lu, à valider ;
+ *   - { genre: 'mauvais-type', message } : envoyé dans le mauvais tunnel.
+ * La démo des CMO interrogeait n8n toutes les quelques secondes pour trouver
+ * le résultat ; notre API pourra le renvoyer directement (ticket #19).
+ */
+export function envoyerDocument() {
+  const s = etat.scan
+  if (!s.fichier || s.statut === 'envoi') return
+  s.statut = 'envoi'
+  s.erreur = null
+  annoncer('Envoi en cours…')
+  if (!MODE_DEMO) {
+    s.statut = 'pret'
+    s.erreur = "L'envoi n'est pas encore branché sur notre serveur (ticket #19)."
+    return
+  }
+  const nom = s.fichier.name || 'document'
+  const type = s.type
+  setTimeout(() => {
+    s.statut = 'envoye'
+    s.suivi = { resultat: null, anime: false, minuteur: null }
+    reafficher()
+    annoncer('Document envoyé.')
+    // La lecture : le document est refusé s'il n'est pas du bon type, sinon il passe « à valider »
+    const suivi = s.suivi
+    suivi.minuteur = setTimeout(() => {
+      const refus = demoMauvaisType(nom, type)
+      if (refus) {
+        suivi.resultat = { genre: 'mauvais-type', message: refus }
+        annoncer('Document refusé. ' + refus)
+      } else {
+        const doc = demoAjouterDocument(nom, type)
+        suivi.resultat = { genre: 'valider', id: doc.id, doc }
+        annoncer('Lecture terminée. À vous de valider.')
+      }
+      suivi.anime = true
+    }, 1500)
+  }, 450)
+}
+
+/**
+ * « Renvoyer comme devis » (ou facture) après un refus pour mauvais type :
+ * on garde le même fichier, on change le type et on renvoie.
+ */
+export function renvoyerAutreType() {
+  const s = etat.scan
+  s.type = s.type === 'facture' ? 'devis' : 'facture'
+  s.suivi = null
+  s.statut = 'pret'
+  envoyerDocument()
+}
+
+/**
+ * Envoi groupé : les documents partent un par un, dans l'ordre. Un document
+ * déjà envoyé n'est pas renvoyé (utile pour « Renvoyer les échecs »).
+ * Repris de envoyerLot() de la démo.
+ */
+export function envoyerLot() {
+  const s = etat.scan
+  s.lotEnCours = true
+  s.lotFini = false
+  let i = 0
+  const suivant = () => {
+    const item = s.lot && s.lot[i]
+    if (!item) {
+      s.lotEnCours = false
+      s.lotFini = true
+      annoncer('Envoi groupé terminé.')
+      return
+    }
+    if (item.statut === 'ok') {
+      i++
+      suivant()
+      return
+    }
+    item.statut = 'envoi'
+    if (!MODE_DEMO) {
+      item.statut = 'erreur'
+      item.message = "L'envoi n'est pas encore branché sur notre serveur (ticket #19)."
+      i++
+      setTimeout(suivant, 0)
+      return
+    }
+    setTimeout(() => {
+      const refus = demoMauvaisType(item.fichier.name, item.type)
+      if (refus) {
+        item.statut = 'erreur'
+        item.message = refus
+      } else {
+        demoAjouterDocument(item.fichier.name, item.type)
+        item.statut = 'ok'
+        item.message = null
+      }
+      i++
+      setTimeout(suivant, 350)
+    }, 350)
+  }
+  suivant()
+}
+
+/** « Scanner un autre document » : retour au départ du Scanner, en gardant le type choisi. */
+export function autreDocument() {
+  const type = etat.scan.type
+  recommencerScan()
+  etat.scan.type = type
+}

@@ -8,12 +8,17 @@
 <html lang="fr">
   <head>
     <meta charset="UTF-8" />
-    <!-- Icône de l'onglet : encore celle de Vite, remplacée plus tard par le
-         logo de Mercuriale. -->
+    <!-- Icône de l'onglet : l'épi de blé sur fond jaune beurre, repris de la
+         démo des CMO (public/favicon.svg). -->
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <!-- Couleur de la barre du navigateur sur téléphone : le fond crème de la
+         démo des CMO. -->
+    <meta name="theme-color" content="#F8ECD2" />
     <!-- Choix : largeur adaptée à l'écran, car l'application est pensée
-         téléphone d'abord, comme la démo des CMO. -->
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+         téléphone d'abord, comme la démo des CMO. viewport-fit=cover : le
+         contenu va jusque sous l'encoche des iPhone, les marges du CSS
+         (safe-area) gardent les boutons visibles. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Mercuriale</title>
   </head>
   <body>

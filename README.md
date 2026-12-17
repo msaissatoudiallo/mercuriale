@@ -5,6 +5,8 @@
 Mercuriale surveille les prix des fournisseurs d'une boulangerie artisanale. Le boulanger prend sa facture en photo, l'agent la lit, ramène chaque prix au kilo ou au litre et le compare à ses anciennes factures, aux autres fournisseurs et au marché. Quand un prix monte, il prévient le boulanger, chiffre ce que ça lui coûte par mois et lui prépare un message de négociation. La décision reste au boulanger.
 
 > Statut : en construction (semaine du 14 au 18 décembre 2026).
+>
+> **En ligne :** https://mercuriale.onrender.com (version de test, mise à jour à chaque fusion dans `dev`)
 
 ---
 
@@ -53,9 +55,9 @@ Ce dépôt est la reprise en Python par l'équipe MD5 Data & IA, qui accompagne 
 | Backend (API) | Python, FastAPI |
 | Frontend (écrans) | Vue.js |
 | Base de données | Supabase |
-| Lecture des factures | Gemini (modèle gratuit, clé fournie par l'utilisateur) |
+| Lecture des factures | IA gratuite (choix final : #23), clé gardée sur le serveur |
 | Données marché | INSEE |
-| Hébergement | à définir |
+| Hébergement | Render, région Francfort (voir `docs/DEPLOIEMENT.md`) |
 
 ## Organisation du dépôt
 
@@ -74,7 +76,7 @@ reference/   Démo d'origine des CMO et documents de test fictifs
 ## Sécurité et données
 
 - **Aucune clé dans le code.** Les clés vont dans un fichier `.env` local, jamais envoyé sur GitHub. Le modèle est dans `.env.example`.
-- **Chaque utilisateur utilise sa propre clé API** Gemini.
+- **La clé de l'IA reste sur le serveur** (variables d'environnement de Render), jamais dans le navigateur ni dans le code.
 - **Documents fictifs uniquement** pour les tests : aucune vraie facture, aucune donnée personnelle.
 - Les documents envoyés ne sont gardés que le temps nécessaire.
 
@@ -85,5 +87,5 @@ reference/   Démo d'origine des CMO et documents de test fictifs
 - [ ] Backend FastAPI
 - [ ] Frontend Vue.js
 - [ ] Backtest et données fournisseurs
-- [ ] Déploiement en ligne
+- [x] Déploiement en ligne (version de test) : https://mercuriale.onrender.com
 - [ ] Vidéo de présentation
