@@ -17,7 +17,7 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { BOULANGERIE, MODE_DEMO, annoncer, charger, demoReinitialiser, etat } from './etat.js'
+import { BOULANGERIE, MODE_DEMO, annoncer, charger, demoReinitialiser, etat, libererApercus } from './etat.js'
 import { estSuspect } from './outils/formats.js'
 
 const route = useRoute()
@@ -229,6 +229,8 @@ async function apresNavigation() {
   const chemin = route.path
   const sens = routePrecedente === null ? 'onglet' : sensNavigation(routePrecedente, chemin)
   oublierResultats(routePrecedente, chemin)
+  // Hors de Valider, les aperçus de documents ne servent plus : on rend la mémoire
+  if (!chemin.startsWith('/valider/')) libererApercus()
   routePrecedente = chemin
   // Hors de l'étape « Changer d'avis », on oublie d'où l'on venait
   if (!route.meta.changer) etat.venuDeDecision = null

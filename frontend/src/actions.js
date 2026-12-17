@@ -13,6 +13,8 @@
 */
 
 import { MODE_DEMO, annoncer, cloner, demoRecalculerSemaine, donneesDemo, etat, publierDemo, reafficher } from './etat.js'
+import { correctionsAEnvoyer } from './outils/corrections.js'
+import { eur } from './outils/formats.js'
 
 // Délai qui imite la réponse d'un serveur en mode démo (même valeur que la démo)
 const DELAI_DEMO = 220
@@ -22,10 +24,12 @@ const DELAI_DEMO = 220
  *   - reponse « vu » : le message (document déjà enregistré, point de la
  *     semaine...) est lu, il disparaît d'Aujourd'hui ;
  *   - sinon (« valider » ou « refuser ») : le document quitte la liste « À valider ».
+ * « extra » porte, pour une validation, les corrections du boulanger et la
+ * date corrigée : la démo les ignore, notre API les recevra (ticket #19).
  * Renvoie une promesse, résolue quand la réponse est enregistrée.
  * Repris de repondre() de la démo.
  */
-export function repondre(id, reponse) {
+export function repondre(id, reponse, extra = null) {
   if (MODE_DEMO) {
     return new Promise((resolve) => {
       setTimeout(() => {
@@ -74,4 +78,83 @@ export function envoyerDecision(alerte, choix, changer) {
     })
   }
   return Promise.reject(new Error("API pas encore branchée (ticket #31)"))
+}
+
+/**
+ * Envoie la réponse du boulanger sur un document lu : « valider » (avec ses
+ * corrections et la date corrigée) ou « refuser ». « reprendre » vaut vrai
+ * quand il refuse pour reprendre une photo floue.
+ * Pendant l'envoi, etat.validations[id] vaut { statut: 'envoi' } ; ensuite
+ * « validee » ou « refusee », et l'écran Valider affiche la réponse.
+ * Repris de envoyerValidation() de la démo. Renvoie une promesse, rejetée
+ * si la réponse n'a pas pu être envoyée (l'écran affiche alors l'erreur).
+ */
+export function envoyerValidation(id, reponse, reprendre = false) {
+  etat.sheet = null
+  etat.validations[id] = { statut: 'envoi' }
+  const extra = reponse === 'valider' ? { corrections: correctionsAEnvoyer(etat.corrections[id]), date_document: etat.dates[id] || null } : null
+  return repondre(id, reponse, extra)
+    .then(() => {
+      etat.validations[id] = { statut: reponse === 'valider' ? 'validee' : 'refusee', deja: false, expiree: false, reprendre }
+      reafficher()
+      annoncer(reponse === 'valider' ? 'Lecture validée.' : 'Lecture refusée.')
+    })
+    .catch((e) => {
+      delete etat.validations[id]
+      throw e
+    })
+}
+
+/**
+ * Aperçu fictif d'un document en mode démo : une image SVG qui ressemble à
+ * une facture, avec le fournisseur, le numéro et les premières lignes.
+ * Repris de demoCreerApercuUrl() de la démo. Renvoie une adresse temporaire
+ * (à libérer avec URL.revokeObjectURL, voir libererApercus dans etat.js).
+ */
+function demoCreerApercuUrl(v) {
+  // Les caractères < > & casseraient le SVG : on les retire
+  const propre = (s) => String(s).replace(/[<>&]/g, '')
+  const lignesSvg = (v && v.lignes ? v.lignes : []).slice(0, 6).map((l, idx) => {
+    const y = 178 + idx * 34
+    const lib = propre(String(l.libelle_exact || l.produit || '').slice(0, 32))
+    const mt = l.montant_ht !== null && l.montant_ht !== undefined ? eur(l.montant_ht) : '-'
+    return '<text x="36" y="' + y + '" font-family="monospace" font-size="13" fill="#141418">' + lib + '</text>' +
+      '<text x="524" y="' + y + '" text-anchor="end" font-family="monospace" font-size="13" fill="#141418">' + mt + '</text>'
+  }).join('')
+  const fourn = propre((v && v.fournisseur) || 'Fournisseur')
+  const num = propre((v && v.numero_document) || 'DEMO-001')
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 440">' +
+    '<rect width="560" height="440" fill="#FFFFFF"/>' +
+    '<rect x="20" y="20" width="520" height="400" rx="12" fill="#FAF9F5" stroke="#E8E4DC"/>' +
+    '<text x="36" y="64" font-family="sans-serif" font-size="22" font-weight="bold" fill="#141418">' + fourn + '</text>' +
+    '<text x="36" y="90" font-family="monospace" font-size="13" fill="#5C5B66">Document n° ' + num + ' · Aperçu démo</text>' +
+    '<line x1="36" y1="112" x2="524" y2="112" stroke="#D5D0C6"/>' +
+    '<text x="36" y="140" font-family="sans-serif" font-size="12" font-weight="bold" fill="#5C5B66">DÉSIGNATION</text>' +
+    '<text x="524" y="140" text-anchor="end" font-family="sans-serif" font-size="12" font-weight="bold" fill="#5C5B66">MONTANT HT</text>' +
+    lignesSvg +
+    '<text x="36" y="395" font-family="sans-serif" font-size="12" fill="#666570">Fournil Varenne · Document fictif (mode démo)</text></svg>'
+  return URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }))
+}
+
+/**
+ * Bouton « Voir le document envoyé » : ouvre ou ferme l'aperçu. Au premier
+ * clic, l'aperçu est chargé (statut « charge », puis « ok » ou « erreur »).
+ * Repris de basculerApercu() de la démo ; l'appel au vrai serveur arrivera
+ * avec le ticket #19.
+ */
+export function basculerApercu(id) {
+  const a = etat.apercus[id]
+  if (a && a.statut !== 'erreur') {
+    a.ouvert = !a.ouvert
+    return
+  }
+  etat.apercus[id] = { statut: 'charge', ouvert: true }
+  if (MODE_DEMO) {
+    const v = etat.donnees && (etat.donnees.a_valider || []).find((x) => String(x.id) === String(id))
+    setTimeout(() => {
+      etat.apercus[id] = { statut: 'ok', ouvert: true, url: demoCreerApercuUrl(v), pdf: false }
+    }, 200)
+    return
+  }
+  etat.apercus[id] = { statut: 'absent', ouvert: true }
 }

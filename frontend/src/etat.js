@@ -140,6 +140,18 @@ export function charger() {
 }
 
 /**
+ * Les aperçus de documents sont des adresses temporaires créées par le
+ * navigateur (URL.createObjectURL) : on les libère pour rendre la mémoire,
+ * en quittant Valider ou en réinitialisant la démo. Repris de libererApercus().
+ */
+export function libererApercus() {
+  Object.values(etat.apercus).forEach((a) => {
+    if (a && a.url) URL.revokeObjectURL(a.url)
+  })
+  etat.apercus = {}
+}
+
+/**
  * Bouton « Réinitialiser » du bandeau de démo : on repart des données
  * d'origine et on efface tout ce que l'utilisateur a fait (décisions,
  * corrections, envois).
@@ -151,11 +163,7 @@ export function demoReinitialiser() {
   etat.corrections = {}
   etat.dates = {}
   etat.resultats = {}
-  // Les aperçus sont des adresses temporaires créées par le navigateur : on les libère
-  Object.values(etat.apercus).forEach((a) => {
-    if (a && a.url) URL.revokeObjectURL(a.url)
-  })
-  etat.apercus = {}
+  libererApercus()
   etat.scan = scanDeDepart()
   etat.majA = new Date()
   annoncer('Mode démo réinitialisé.')
