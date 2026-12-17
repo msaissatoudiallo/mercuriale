@@ -33,6 +33,13 @@ class ClientGemini(ClientIA):
                 system_instruction=systeme,
                 temperature=temperature,
                 response_mime_type="application/json",
+                # Ajout #18 (Melvyn) : réflexion au plus bas. gemini-3.8-flash
+                # « réfléchit » par défaut (niveau medium), ce qui est inutile
+                # pour recopier une facture et rallonge l'attente. La doc
+                # Gemini (page « Thinking ») décrit « low » comme « Fewest
+                # tokens, lowest latency » ; « minimal » n'existe pas pour ce
+                # modèle. Premier essai réel sans ce réglage : 335 s.
+                thinking_config=types.ThinkingConfig(thinking_level=types.ThinkingLevel.LOW),
             ),
         )
         return réponse.text
