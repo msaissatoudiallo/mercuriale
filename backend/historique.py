@@ -13,9 +13,9 @@ Les prix plus anciens restent dans la base : les calculs s'en servent toujours.
 from alertes import boulangerie_courante
 from base_donnees import BaseDonnees
 from calculs import arrondi_js, nombre
+from documents import TABLES_LIGNES
 
 LIMITE_DOCUMENTS = 100
-TABLES = {"facture": "lignes_facture", "devis": "lignes_devis"}
 # Ce que l'écran montre de chaque ligne enregistrée
 CHAMPS_LIGNE = ("produit", "libelle_exact", "quantite", "prix_unitaire_ht", "montant_ht", "unite_base",
                 "prix_par_unite_base", "doute", "motif_doute")
@@ -48,7 +48,7 @@ def donnees_historique(base: BaseDonnees) -> dict:
     fournisseurs = {f["id"]: f for f in base.lire("fournisseurs", boulangerie_id=ici)}
     # Une lecture par table (pas une par document) : 2 appels à la base au plus
     lignes_par_document: dict[int, list[dict]] = {}
-    for type_document, table in TABLES.items():
+    for type_document, table in TABLES_LIGNES.items():
         ids = [str(d["id"]) for d in documents if d["type_document"] == type_document]
         if ids:
             for ligne in base.lire(table, document_id=f"in.({','.join(ids)})"):

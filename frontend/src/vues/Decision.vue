@@ -33,6 +33,10 @@ import { court, dateFr, eur0, sansOrphelin } from '../outils/formats.js'
 import { ICONE_CHANGER, ICONE_GARDER, ICONE_INFO, ICONE_NEGO, ICONE_OK, RETOUR } from '../outils/icones.js'
 
 const route = useRoute()
+// Transparence (AI Act, article 50 ; docs/RGPD.md section 8, #78) : le message est
+// rédigé par l'IA, ou par un texte modèle si elle est saturée ; les chiffres sont
+// toujours vérifiés par le code. D'où « automatiquement (IA) ».
+const MENTION_IA = "Brouillon rédigé automatiquement (IA) : les chiffres sont vérifiés par Mercuriale. Relisez-le avant d'envoyer."
 const router = useRouter()
 
 const id = computed(() => String(route.params.id))
@@ -209,6 +213,7 @@ const aDecider = computed(() => !!alerte.value && !resultat.value && (!decidee.v
       </div>
       <p style="margin: 0; font-size: 16px; line-height: 1.48">{{ confirmation.texte }}</p>
       <div v-if="negoResultat" class="message-box">{{ alerte.message_negociation }}</div>
+      <p v-if="negoResultat" class="note-bas">{{ MENTION_IA }}</p>
       <p v-if="negoResultat && envoyeLe" class="message-envoye"><Icone :d="ICONE_OK" :taille="16" />Message copié ou envoyé le {{ dateFr(envoyeLe) }}</p>
     </section>
     <div v-if="erreur" class="bandeau-danger" role="alert">{{ erreur }}</div>
@@ -235,6 +240,7 @@ const aDecider = computed(() => !!alerte.value && !resultat.value && (!decidee.v
       <template v-if="negoDecidee">
         <p class="rang-sous" style="margin: 0">Relisez-le et envoyez-le vous-même : Mercuriale ne contacte jamais vos fournisseurs.</p>
         <div class="message-box">{{ alerte.message_negociation }}</div>
+        <p class="note-bas">{{ MENTION_IA }}</p>
         <p v-if="envoyeLe" class="message-envoye"><Icone :d="ICONE_OK" :taille="16" />Message copié ou envoyé le {{ dateFr(envoyeLe) }}</p>
       </template>
     </section>

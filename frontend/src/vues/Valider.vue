@@ -63,6 +63,8 @@ const texteFait = computed(() => {
 const envoi = computed(() => !!fait.value && fait.value.statut === 'envoi')
 const floue = computed(() => !!v.value.qualite_image && v.value.qualite_image !== 'nette')
 const suspect = computed(() => estSuspect(v.value))
+// Sous le titre : dire que c'est une IA qui a lu (AI Act, article 50, #78)
+const sousTitre = computed(() => 'Lu par une IA : ' + (v.value.nb_doutes ? "vérifiez les lignes signalées avant d'enregistrer." : "comparez avec votre facture avant d'enregistrer."))
 // Un document plus ancien du même fournisseur doit être validé d'abord
 const attendre = computed(() => v.value.attendre)
 // Une date douteuse : on propose de la corriger
@@ -143,7 +145,7 @@ function repondreDocument(reponse, reprendre = false) {
         <div class="valider-resume">
           <div>
             <h1 style="font-size: 28px">J'ai lu {{ v.nb_lignes }} ligne{{ v.nb_lignes > 1 ? 's' : '' }}</h1>
-            <span class="sous-titre">{{ v.nb_doutes ? "Vérifiez les lignes signalées avant d'enregistrer." : 'Comparez rapidement avec le document.' }}</span>
+            <span class="sous-titre">{{ sousTitre }}</span>
           </div>
           <span v-if="suspect" class="pastille danger"><Icone :d="ICONE_BOUCLIER" :taille="13" couleur="#FFFFFF" :epaisseur="2.3" />Document suspect</span>
           <span v-else-if="floue" class="pastille ambre">Photo floue</span>
@@ -186,7 +188,7 @@ function repondreDocument(reponse, reprendre = false) {
       <div class="valider-resume">
         <div>
           <h1 style="font-size: 28px">J'ai lu {{ v.nb_lignes }} ligne{{ v.nb_lignes > 1 ? 's' : '' }}</h1>
-          <span class="sous-titre">{{ v.nb_doutes ? "Vérifiez les lignes signalées avant d'enregistrer." : 'Comparez rapidement avec le document.' }}</span>
+          <span class="sous-titre">{{ sousTitre }}</span>
         </div>
         <span v-if="suspect" class="pastille danger"><Icone :d="ICONE_BOUCLIER" :taille="13" couleur="#FFFFFF" :epaisseur="2.3" />Document suspect</span>
         <span v-else-if="floue" class="pastille ambre">Photo floue</span>

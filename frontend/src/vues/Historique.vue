@@ -136,7 +136,8 @@ function evolution(x) {
       </div>
       <CarteDocument v-for="doc in m.elements" :key="doc.id" :doc="doc" />
     </section>
-    <p v-if="documents.length" class="note-bas">Touchez un document pour voir ce qui a été lu. Les photos ne sont pas gardées après validation, pour protéger vos documents.</p>
+    <!-- Rappel légal (#78) : Mercuriale ne garde pas les photos, le boulanger garde ses factures 10 ans (L123-22) -->
+    <p v-if="documents.length" class="note-bas">Touchez un document pour voir ce qui a été lu. Mercuriale garde les prix, pas les factures : conservez vos originaux 10 ans (obligation légale).</p>
   </template>
 
   <div v-else-if="d && !decisions.length" class="carte vide">Aucune décision pour l'instant. Quand un prix monte, Mercuriale vous demande quoi faire : vos choix s'afficheront ici.</div>
