@@ -34,7 +34,7 @@ from agents.agent_lecture import TAILLE_MAX, TYPES_ANNONCES, TYPES_MIME_ACCEPTES
 from agents.agent_redaction import AgentRedaction
 from alertes import boulangerie_courante, creer_alertes
 from base_donnees import BaseDonnees, ErreurBase
-from calculs import est_doublon, normaliser_document, sans_accent
+from calculs import date_fr, normaliser_document, sans_accent, trouver_doublon
 
 journal = logging.getLogger(__name__)
 
@@ -206,19 +206,30 @@ def lire_document(base: BaseDonnees, document_id: int, contenu: bytes, agent: Ag
     # Doublon (nœud « 4 · Chercher un doublon » des CMO) : même fournisseur,
     # même numéro, déjà validé ou en attente. Le document est alors refusé.
     autres = [{"fournisseur": d.get("fournisseur_lu"), "numero_document": d.get("numero_document"),
-               "statut": d.get("statut"), "created_at": d.get("created_at")}
+               "statut": d.get("statut"), "created_at": d.get("created_at"), "traite_le": d.get("traite_le")}
               for d in base.lire("documents", boulangerie_id=f"eq.{document['boulangerie_id']}")
               if d["id"] != document_id and d.get("lignes_lues")]
-    if est_doublon({"fournisseur": normalise["fournisseur"], "numero_document": normalise["numero_document"]}, autres):
+    deja = trouver_doublon({"fournisseur": normalise["fournisseur"], "numero_document": normalise["numero_document"]},
+                           autres)
+    if deja:
         valeurs["statut"] = "refusee"
         valeurs["traite_le"] = maintenant()
-        valeurs["informations"] = (f"Le document n° {normalise['numero_document']} de {normalise['fournisseur']} "
-                                   "était déjà enregistré : il n'est pas compté deux fois.")
+        valeurs["informations"] = message_doublon(normalise, deja, document["type_document"])
         valeurs["lignes_lues"]["doublon"] = True
     base.modifier("documents", valeurs, id=f"eq.{document_id}")
 
 
 # ---------- 3. Ce que l'écran affiche ----------
+
+def message_doublon(normalise: dict, deja: dict, type_document: str) -> str:
+    """Dit quel document existait déjà, et où le retrouver (retour du test d'Audrey, #67)."""
+    debut = f"Le document n° {normalise['numero_document']} de {normalise['fournisseur']} "
+    if deja.get("statut") == "en_attente":
+        return debut + "a déjà été envoyé : il attend dans « À valider ». Il n'est pas compté deux fois."
+    quand = f" le {date_fr(str(deja['traite_le']))}" if deja.get("traite_le") else ""
+    onglet = "Factures" if type_document == "facture" else "Devis"
+    return debut + f"a déjà été validé{quand} : retrouvez-le dans Historique, onglet {onglet}. Il n'est pas compté deux fois."
+
 
 def marquer_lectures_interrompues(base: BaseDonnees) -> int:
     """Au démarrage du serveur : les lectures en cours ont été perdues.

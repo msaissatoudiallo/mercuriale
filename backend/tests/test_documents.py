@@ -125,6 +125,18 @@ class TestImportDocuments(unittest.TestCase):
         fiche = web.get(f"/documents/{identifiant}").json()
         self.assertEqual((fiche["etat"], fiche["statut"]), ("doublon", "refusee"))
         self.assertIn("F-2026-1240", fiche["message"])
+        # La première attend encore : le message dit où elle est (retour du test d'Audrey, #67)
+        self.assertIn("il attend dans « À valider »", fiche["message"])
+
+    def test_doublon_d_une_facture_validee(self):
+        """Déjà validée : le message dit quand, et où la retrouver dans l'Historique (#67)."""
+        # La lecture, la rédaction des alertes en arrière-plan (2 essais, réponse refusée), la 2e lecture
+        web = self.preparer(*[reponse()] * 4)
+        premiere = self.envoyer(web).json()["id"]
+        web.post(f"/documents/{premiere}/validation", json={"reponse": "valider"})
+        fiche = web.get(f"/documents/{self.envoyer(web).json()['id']}").json()
+        self.assertIn("a déjà été validé le ", fiche["message"])
+        self.assertIn("Historique, onglet Factures", fiche["message"])
 
     def test_validation_enregistre_les_prix_et_cree_les_alertes(self):
         """Valider : les prix entrent dans la base, la hausse du beurre crée une alerte."""

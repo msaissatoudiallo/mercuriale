@@ -304,17 +304,23 @@ def meme_fournisseur(a, b):
     return sans_accent(a.get("fournisseur")) == sans_accent(b.get("fournisseur"))
 
 
-def est_doublon(document, documents_existants):
-    """Vrai si un document du même fournisseur avec le même numéro existe déjà
-    (validé ou en attente). Sans numéro, on ne peut pas savoir : pas un doublon."""
+def trouver_doublon(document, documents_existants):
+    """Le document du même fournisseur avec le même numéro (validé ou en attente),
+    ou None. Sans numéro, on ne peut pas savoir : pas de doublon.
+    Rend le document trouvé, pour dire au boulanger lequel c'est (#67)."""
     if not document.get("numero_document"):
-        return False
-    return any(
-        meme_fournisseur(document, d)
+        return None
+    return next((
+        d for d in documents_existants
+        if meme_fournisseur(document, d)
         and str(d.get("numero_document") or "").strip() == str(document["numero_document"]).strip()
         and d.get("statut", "validee") in ("validee", "en_attente")
-        for d in documents_existants
-    )
+    ), None)
+
+
+def est_doublon(document, documents_existants):
+    """Vrai si un document du même fournisseur avec le même numéro existe déjà."""
+    return trouver_doublon(document, documents_existants) is not None
 
 
 # ─────────────────────────────────────────────────────────────────────
