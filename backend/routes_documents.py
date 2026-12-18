@@ -83,6 +83,9 @@ def traduire(erreur: Exception) -> HTTPException:
         return HTTPException(409, "Ce document a déjà été traité, ou sa lecture n'est pas terminée.")
     if isinstance(erreur, documents.FichierRefuse):
         return HTTPException(400, str(erreur))
+    if isinstance(erreur, documents.PlusAncienEnAttente):
+        # 423 (« verrouillé ») et pas 409 : l'écran lit 409 comme « déjà traité »
+        return HTTPException(423, str(erreur))
     return HTTPException(503, str(erreur))  # ErreurBase
 
 
@@ -148,7 +151,7 @@ def valider(document_id: int, demande: DemandeValidation, taches: BackgroundTask
     try:
         resultat, facture = documents.valider_document(base, document_id, demande.reponse,
                                                        demande.corrections, demande.date_document)
-    except (documents.DocumentInconnu, documents.DejaTraite, ErreurBase) as erreur:
+    except (documents.DocumentInconnu, documents.DejaTraite, documents.PlusAncienEnAttente, ErreurBase) as erreur:
         raise traduire(erreur) from erreur
     if facture and client is not None:
         taches.add_task(alertes.rediger_alertes, base, facture["boulangerie"], facture, AgentRedaction(client))
