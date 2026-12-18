@@ -1,8 +1,8 @@
 # Mercuriale : les données du boulanger et le RGPD (ticket #24)
 
-*Équipe MD5, 17/12/2026. Pour l'équipe CMO (page de confidentialité, section
-Responsible AI de DevPost) et pour l'équipe technique. Ce document décrit des choix
-techniques. Il ne remplace pas l'avis d'un juriste.*
+*Équipe MD5, 17/12/2026, mis à jour le 18/12/2026 après la mise en ligne. Pour l'équipe
+CMO (page de confidentialité, section Responsible AI de DevPost) et pour l'équipe
+technique. Ce document décrit des choix techniques. Il ne remplace pas l'avis d'un juriste.*
 
 ## En bref
 
@@ -19,8 +19,15 @@ techniques. Il ne remplace pas l'avis d'un juriste.*
   la démo utilise l'offre gratuite de Gemini, que les conditions de Google interdisent
   pour des utilisateurs européens. Avant toute mise en service réelle, il faut passer à
   une offre payante (section 3).
-- **La photo ou le PDF est effacé dès la validation**, au plus tard après 8 jours. Seuls
-  les prix extraits sont gardés.
+- **La photo ou le PDF n'est jamais enregistré** : il reste en mémoire le temps de la
+  lecture, puis disparaît. Seules les lignes lues et les prix validés sont gardés.
+  La photo peut être revue sur l'écran **Valider**, mais seulement dans le navigateur
+  de la personne qui vient de l'envoyer, tant que la page reste ouverte et jusqu'à la
+  validation ou au refus (20 photos au plus) : rien n'est envoyé ni gardé côté serveur
+  pour cela (#74).
+- **Pas encore de connexion** : la démo n'a qu'une boulangerie, sans compte ni mot de
+  passe. C'est acceptable avec des données fictives, pas pour de vrais clients
+  (section 6).
 - **Le boulanger garde la main** : aucun prix n'est enregistré sans sa validation, et
   rien n'est envoyé à un fournisseur à sa place.
 
@@ -28,12 +35,12 @@ techniques. Il ne remplace pas l'avis d'un juriste.*
 
 | Donnée | D'où elle vient | Personnelle ? |
 |---|---|---|
-| Photo ou PDF de la facture ou du devis | envoyé par le boulanger | **parfois** : nom, adresse, téléphone d'un artisan, d'un contact ou d'un livreur |
-| Lignes lues par l'IA (produit, quantité, prix) | lecture du document | non, en général |
+| Photo ou PDF de la facture ou du devis | envoyé par le boulanger, **jamais enregistré** | **parfois** : nom, adresse, téléphone d'un artisan, d'un contact ou d'un livreur |
+| Lignes lues par l'IA (fournisseur, numéro, date, produit, quantité, prix) | lecture du document | non, en général. Le nom du fournisseur peut être celui d'une personne |
 | Nom et coordonnées des fournisseurs (e-mail, téléphone, contact) | documents et saisie du boulanger | **oui** quand il s'agit d'une personne (commercial, entreprise individuelle) |
-| Compte de la boulangerie (nom, e-mail) | saisi à l'inscription | **oui** : l'e-mail du gérant |
+| Compte de la boulangerie (nom, e-mail) | **prévu** : la démo n'a pas encore de comptes | **oui** : l'e-mail du gérant |
 | Décisions du boulanger (Négocier, Changer, Garder) | l'application | non |
-| Tendances du marché (INSEE, BCE, RNM) | sources publiques | non |
+| Tendances du marché (indices INSEE) | source publique, sans clé | non |
 
 Mercuriale ne traite **ni données bancaires, ni données sensibles** au sens du RGPD
 (santé, opinions…).
@@ -46,20 +53,28 @@ flowchart LR
     A --> S["Serveur FastAPI<br/>Render, Francfort"]
     S -->|"document à lire"| IA["Gemini (Google)<br/>États-Unis"]
     IA -->|"lignes lues (JSON)"| S
-    S -->|"fichier, stockage privé"| DB[("Supabase<br/>Paris")]
+    S -->|"lignes lues, en attente"| DB[("Supabase<br/>Paris")]
     S -->|"lignes à valider"| A
     A -->|"le boulanger corrige et valide"| S
     S -->|"prix validés, alertes"| DB
-    S -.->|"fichier effacé après validation"| DB
+    INSEE["INSEE<br/>indices publics"] -->|"tendances du marché"| S
 ```
 
 1. Le boulanger envoie une photo ou un PDF par le bouton **Facture** ou **Devis**.
-2. Le serveur range le fichier dans un **espace de stockage privé** de Supabase.
+2. Le serveur garde le fichier **en mémoire seulement**, le temps de la lecture. Il ne
+   l'écrit ni sur le disque, ni dans la base. Après la lecture, ou si le serveur
+   redémarre, le fichier disparaît. Pour comparer avec ce qui a été lu, l'écran
+   **Valider** montre la photo à partir de la copie restée dans le navigateur de la
+   personne qui vient de l'envoyer, tant que la page reste ouverte et jusqu'à la
+   validation ou au refus ; le navigateur garde au plus les 20 dernières (#74). Sur un
+   autre appareil ou après un rechargement, il n'y a plus de photo : l'écran invite à
+   comparer avec la facture papier.
 3. Le serveur envoie le document à **Gemini**, qui renvoie les lignes lues. C'est la
    seule étape où le document sort de l'infrastructure européenne : il est traité aux
    États-Unis.
-4. Le boulanger **vérifie, corrige et valide** les lignes.
-5. Les prix validés sont enregistrés. **Le fichier d'origine est effacé.**
+4. Les lignes lues attendent dans la base, au statut « en attente ». Le boulanger les
+   **vérifie, corrige et valide**, ou refuse le document.
+5. C'est seulement à la validation que les prix sont enregistrés.
 6. Les calculs (prix au kilo, hausses, comparaisons) sont faits **par le code, sur notre
    serveur**. L'IA rédige le texte des alertes, puis le code vérifie que chaque chiffre
    est juste.
@@ -71,7 +86,7 @@ Les écrans ne parlent **jamais directement** à la base : seul le serveur y acc
 | Prestataire | Rôle | Société | Lieu de traitement | Accord de traitement (DPA) |
 |---|---|---|---|---|
 | **Render** | héberge les écrans et le serveur | américaine | **Francfort** (région choisie à la création, non modifiable ensuite). Le DPA autorise des transferts hors de l'Union, encadrés par des clauses contractuelles types, et des sous-traitants listés sur render.com/trust | oui ([render.com/dpa](https://render.com/dpa)), en complément des conditions d'utilisation. Certifié Data Privacy Framework UE–États-Unis depuis février 2025. Application à l'offre gratuite : à confirmer |
-| **Supabase** | base de données et stockage des fichiers | américaine | **Paris** (région choisie à la création du projet, #22) : la base et ses sauvegardes y sont stockées. Journaux, exports et sous-traitants peuvent sortir de cette région | oui ([DPA Supabase](https://supabase.com/legal/customer-resources/data-processing-addendum)), en complément des conditions d'utilisation, avec clauses contractuelles types |
+| **Supabase** | base de données (aucun fichier n'y est stocké) | américaine | **Paris** (région choisie à la création du projet, #22) : la base et ses sauvegardes y sont stockées. Journaux, exports et sous-traitants peuvent sortir de cette région | oui ([DPA Supabase](https://supabase.com/legal/customer-resources/data-processing-addendum)), en complément des conditions d'utilisation, avec clauses contractuelles types |
 | **Gemini** (Google) | lit les documents | américaine | **États-Unis**, ou tout pays où Google a des installations | oui, sur l'offre payante. Google est certifié Data Privacy Framework UE–États-Unis |
 
 ### Le fournisseur d'IA retenu : Gemini, avec une réserve
@@ -84,10 +99,21 @@ le seul des trois qui fonctionne aujourd'hui. Sur les documents de test, il a lu
 **tous les prix justes** (24 lignes sur 24). Groq n'a plus de modèle capable de lire une
 image, et Mistral exige une carte bancaire avant tout essai.
 
+**Depuis la mise en ligne (18/12)** : `gemini-3.8-flash` a été souvent saturé. Le serveur
+utilise donc `gemini-3.5-flash-lite` en principal (114 prix justes sur 114 sur le jeu de
+test des CMO, mesure de Melvyn), et passe à `gemini-3.6-flash` puis `gemini-3.8-flash`
+si le premier est saturé ou limité. Ce sont tous des modèles Gemini : les conditions,
+le lieu de traitement et la réserve ci-dessous sont les mêmes.
+
 **La réserve** : la démo utilise l'**offre gratuite** de Gemini. Or les conditions de
-Google l'interdisent pour une application proposée à des utilisateurs européens :
-« You may use only Paid Services when making API Clients available to users in the
-European Economic Area ». Pour la démo, on limite le risque :
+Google (« Gemini API Additional Terms of Service », en vigueur depuis le 23/03/2026,
+section « Use Restrictions ») l'interdisent pour une application proposée à des
+utilisateurs européens : « You may use only Paid Services when making API Clients
+available to users in the European Economic Area, Switzerland, or the United Kingdom ».
+**Pour de vrais clients, l'offre payante est donc obligatoire.** Sur l'offre payante,
+Google traite les documents selon son DPA, le « Data Processing Addendum for Products
+Where Google is a Data Processor » (<https://business.safety.google/processorterms/>).
+Pour la démo, on limite le risque :
 - **seuls des documents fictifs** sont envoyés : aucune donnée personnelle réelle ;
 - la réserve est **écrite ici et doit figurer dans le rendu**, sans présenter Gemini
   gratuit comme une solution conforme.
@@ -129,16 +155,19 @@ données qu'elles hébergent. Un serveur à Francfort ne supprime donc pas ce ri
 
 | Donnée | Durée proposée |
 |---|---|
-| Photo ou PDF envoyé | **effacé dès la validation ou le refus**, au plus tard après 8 jours |
-| Lignes lues avant validation | jusqu'à la validation, au plus 7 jours (le document expire ensuite) |
+| Photo ou PDF envoyé | **jamais enregistré** : en mémoire le temps de la lecture seulement. L'aperçu de l'écran Valider reste dans le navigateur de la personne qui l'a envoyé, tant que la page est ouverte et jusqu'à la validation ou au refus (20 photos au plus) |
+| Lignes lues avant validation | jusqu'à la validation ou au refus. **À ajouter** : une durée maximale (par exemple 7 jours), car aujourd'hui un document en attente n'expire pas |
+| Lignes lues d'un document refusé (ou doublon) | gardées dans le document refusé. **À ajouter** : les effacer après quelques jours |
 | Prix validés, alertes et décisions | tant que la boulangerie est cliente, **effacés à la fermeture du compte** |
 | Compte de la boulangerie | tant qu'elle est cliente |
 | Données chez le fournisseur d'IA | selon ses conditions (voir le tableau plus haut) |
 
 **Mercuriale n'est pas un archivage comptable.** Le Code de commerce (article L123-22)
 oblige le boulanger à conserver ses factures **dix ans**. Cette obligation pèse sur lui,
-pas sur Mercuriale : comme le fichier est effacé après la lecture, le boulanger doit
-garder l'original. L'application doit le lui rappeler.
+pas sur Mercuriale : comme le fichier n'est jamais enregistré, le boulanger doit
+garder l'original. L'application le dit : l'écran Valider rappelle que « Mercuriale ne
+garde pas vos photos après la lecture », et l'Historique affiche « Mercuriale garde les
+prix, pas les factures : conservez vos originaux 10 ans (obligation légale) » (#79).
 
 ## 6. La sécurité
 
@@ -148,8 +177,14 @@ garder l'original. L'application doit le lui rappeler.
   serveur lit et écrit, avec une clé gardée côté serveur.
 - **Chaque boulangerie ne voit que ses données** : chaque table est liée à une
   boulangerie, et chaque requête du serveur filtre sur elle.
-- **Les fichiers sont dans un stockage privé**, jamais accessible par un lien public.
+- **Aucun fichier n'est enregistré** : ni sur le serveur, ni dans la base.
 - **Les données de démonstration sont fictives** et marquées comme telles.
+
+**Limite importante de la démo : il n'y a pas encore de connexion.** L'API est
+publique : toute personne qui connaît son adresse peut envoyer un document, ou lire les
+prix et les alertes de la boulangerie de démonstration. C'est acceptable avec des
+données fictives. **Avant d'accueillir de vrais boulangers, il faut des comptes**
+(connexion par boulangerie), et que chaque appel au serveur vérifie qui le fait.
 
 **En cas de fuite de données** (accès non autorisé, perte, divulgation) :
 - pour les factures et les devis, Mercuriale est sous-traitant : il **prévient la
@@ -181,6 +216,15 @@ de traitement » est son **sous-traitant**, même avec une solution « clé en m
 de données personnelles, sans notation ni surveillance des personnes. C'est une
 évaluation de l'équipe, à faire confirmer d'après les critères de la CNIL.
 
+**Délégué à la protection des données (DPO)** : probablement pas obligatoire
+(article 37). Mercuriale ne fait ni suivi régulier et systématique de personnes à grande
+échelle, ni traitement de données sensibles à grande échelle. À confirmer avec le juriste.
+
+**Cookies** : pas de bandeau nécessaire aujourd'hui. Le site n'a aucun traceur ni outil
+de mesure d'audience, ne dépose aucun cookie et n'utilise pas le stockage du
+navigateur. Les polices sont intégrées au site (paquets `@fontsource`), sans appel à
+Google Fonts. À revérifier si un outil de mesure d'audience est ajouté.
+
 **Projet étudiant** : il faudra déterminer quelle personne morale porte Mercuriale.
 C'est elle qui accepte les DPA et qui est responsable de traitement.
 
@@ -192,9 +236,11 @@ Deux obligations s'appliquent quand même :
 
 - **la transparence** (article 50, applicable depuis le 2 août 2026) : l'application dit
   clairement que la lecture des documents et la rédaction des messages sont faites par
-  une IA. Le brouillon de message de négociation est un texte généré par une IA : on le
-  marque « Brouillon rédigé par une IA », par prudence, même si l'application de
-  l'article 50 à ce cas n'est pas tranchée ;
+  une IA (#79). L'écran Valider commence par « Lu par une IA : … ». Le brouillon de
+  message de négociation est marqué « Brouillon rédigé automatiquement (IA) : les
+  chiffres sont vérifiés par Mercuriale. Relisez-le avant d'envoyer. »
+  (« automatiquement », car un texte modèle remplace l'IA quand elle est saturée), par
+  prudence, même si l'application de l'article 50 à ce cas n'est pas tranchée ;
 - **la maîtrise de l'IA** par l'équipe qui la met en œuvre.
 
 Les garanties prévues :
@@ -210,12 +256,16 @@ Les garanties prévues :
 |---|---|---|
 | Écrire dans le rendu que la démo utilise Gemini gratuit, non conforme pour l'Europe, avec des documents fictifs | CMO | vendredi |
 | Choisir l'offre payante (Gemini ou Mistral) et mesurer la lecture de Mistral | CMO, avec l'équipe | avant la mise en service réelle |
-| Accepter les DPA de Render, de Supabase et du fournisseur d'IA retenu | Aïssatou / Melvyn | avant la mise en service réelle |
 | Si Mistral : désactiver l'entraînement et utiliser le point d'accès européen | Melvyn | à la configuration |
-| Afficher dans l'application que la lecture est faite par une IA, et marquer le brouillon de négociation « rédigé par une IA » | écrans (#21) | jeudi |
-| Rappeler au boulanger de garder ses factures originales (obligation de 10 ans) | écrans (#21) | après jeudi |
+| Afficher dans l'application que la lecture est faite par une IA, et marquer le brouillon de négociation « rédigé automatiquement (IA) » (AI Act, article 50) | Aïssatou (écrans) | fait le 18/12 (#79) |
+| Rappeler au boulanger de garder ses factures originales (obligation de 10 ans, L123-22) | Aïssatou (écrans) | fait le 18/12 (#79) |
+| Ajouter des comptes : connexion par boulangerie, et vérification de chaque appel au serveur | équipe technique | avant la mise en service réelle |
+| Fixer une durée maximale pour les documents en attente ou refusés, puis les effacer | serveur | avant la mise en service réelle |
+| Créer la société qui porte Mercuriale : c'est elle qui signe les DPA avec les boulangers et les prestataires | CMO | avant la mise en service réelle |
+| Souscrire l'offre payante de l'IA (Gemini, ou Mistral pour un traitement en Europe) | CMO, avec l'équipe | avant la mise en service réelle |
+| Accepter les DPA de Google (offre payante), de Render et de Supabase | la société qui porte Mercuriale | avant la mise en service réelle |
+| Finaliser les documents du kit RGPD (`docs/RGPD_KIT.md`) et les faire relire par un juriste | CMO, avec un juriste | avant la mise en service réelle |
 | Rédiger la page de confidentialité à partir de ce document (mentions ci-dessous) | CMO | vendredi |
-| Déterminer la personne morale qui porte Mercuriale | CMO | après le hackathon |
 | Confirmer : conservation chez Mistral, DPA de Render et de Mistral sur les offres gratuites, accès au point d'accès européen de Mistral en gratuit | équipe | avant la mise en service réelle |
 
 ### Ce que doit contenir la page de confidentialité
