@@ -54,6 +54,9 @@ class FausseSupabase:
 
         if demande.method == "GET":
             return httpx.Response(200, json=trouvees)
+        if demande.method == "DELETE":
+            self.tables[table] = [l for l in lignes if l not in trouvees]
+            return httpx.Response(200, json=trouvees)
         corps = json.loads(demande.content)
         if demande.method == "PATCH":
             for ligne in trouvees:
@@ -267,9 +270,33 @@ class TestRoutes(unittest.TestCase):
         self.supabase.avant_ajout = autre_clic
         self.assertEqual(self.decider().json()["decision_id"], 9)
 
+    def test_annuler(self):
+        """« Annuler » juste après : l'alerte revient dans « À décider », deux fois de suite sans erreur."""
+        self.decider()
+        for _ in range(2):
+            self.assertEqual(self.web.post("/decisions/1/annulation").status_code, 200)
+        self.assertEqual(self.supabase.tables["decisions"], [])
+        self.assertEqual([a["id"] for a in self.web.get("/alertes").json()["a_decider"]], [1, 2])
+
+    def test_message_envoye(self):
+        """Le message parti, l'écran le sait au retour ; un autre choix efface cette date."""
+        self.decider()
+        self.assertEqual(self.web.post("/decisions/1/message-envoye").status_code, 200)
+        self.assertTrue(self.web.get("/alertes").json()["decisions"][0]["message_envoye_le"])
+        self.decider(choix="Garder", changer=True)
+        self.assertIsNone(self.supabase.tables["decisions"][0]["message_envoye_le"])
+
+    def test_message_envoye_sans_negociation(self):
+        """Pas de décision « Négocier » : refusé clairement, rien n'est noté."""
+        self.assertEqual(self.web.post("/decisions/1/message-envoye").status_code, 409)
+        self.decider(choix="Garder")
+        self.assertEqual(self.web.post("/decisions/1/message-envoye").status_code, 409)
+        self.assertEqual(self.web.post("/decisions/12345/message-envoye").status_code, 404)
+
     def test_alerte_d_une_autre_boulangerie(self):
         self.supabase.tables["alertes"].append({**self.supabase.tables["alertes"][0], "id": 99, "boulangerie_id": AILLEURS})
         self.assertEqual(self.decider(99).status_code, 404)
+        self.assertEqual(self.web.post("/decisions/99/annulation").status_code, 404)
         self.assertNotIn(99, [a["id"] for a in self.web.get("/alertes").json()["a_decider"]])
 
     def test_demandes_refusees(self):
