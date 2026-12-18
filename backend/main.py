@@ -28,6 +28,7 @@ from config import ORIGINES_AUTORISEES
 from routes_prix import router as routes_prix
 from routes_alertes import router as routes_alertes
 from routes_documents import router as routes_documents
+from routes_historique import router as routes_historique
 
 journal = logging.getLogger("mercuriale")
 
@@ -90,6 +91,9 @@ app.include_router(routes_alertes)
 
 # Envoi, suivi, type et validation des documents (#19)
 app.include_router(routes_documents)
+
+# GET /historique : les factures et devis validés (#67)
+app.include_router(routes_historique)
 
 
 @app.get("/health")

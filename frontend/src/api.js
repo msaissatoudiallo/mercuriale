@@ -170,11 +170,16 @@ export async function appelerApi(chemin, { methode = 'GET', json = undefined, fi
  * Lève ErreurApi si /alertes ou /documents ne répond pas.
  */
 export async function lireDonneesServeur() {
-  const [alertes, documents, prix] = await Promise.all([
+  const [alertes, documents, prix, historique] = await Promise.all([
     appelerApi('/alertes'),
     appelerApi('/documents'),
     appelerApi('/prix').catch((erreur) => {
       console.warn('[Mercuriale] /prix indisponible, Mes prix reste vide :', erreur.message)
+      return null
+    }),
+    // Historique, onglets Factures et Devis (#67) : comme /prix, une panne ne bloque pas le reste
+    appelerApi('/historique').catch((erreur) => {
+      console.warn('[Mercuriale] /historique indisponible, onglets Factures et Devis vides :', erreur.message)
       return null
     }),
   ])
@@ -194,5 +199,6 @@ export async function lireDonneesServeur() {
     resume_semaine: null, // pas encore calculé par le serveur
     prix: (prix && prix.prix) || [],
     marche: (prix && prix.marche) || null,
+    historique: historique || { factures: [], devis: [] },
   }
 }

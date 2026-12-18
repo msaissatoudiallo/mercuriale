@@ -46,6 +46,20 @@ export const DONNEES_DEMO = {
     { produit: 'Farine T65', fournisseur: 'Moulin de la Vallée', unite: 'kg', prix: 0.8, date: '2026-11-17', variation_pct: 0, moins_cher: null, marche_france: { evolution_3_mois: 1.7, approximatif: false } }
   ],
   decisions: [],
+  // Historique, onglets Factures et Devis (#67) : une facture validée, fictive
+  historique: {
+    factures: [
+      {
+        id: 21, type_document: 'facture', fournisseur: 'Grossiste Leduc', numero_document: 'F-2026-1215', date_document: '2026-11-09', valide_le: '2026-11-09', total_ht: 557.25,
+        lignes: [
+          { produit: 'Beurre de tourage 82 %', libelle_exact: 'PLAQ BEUR TOUR 82% 2KG', quantite: 30, prix_unitaire_ht: 16.4, montant_ht: 492, unite_base: 'kg', prix_par_unite_base: 8.2, doute: false, motif_doute: null },
+          { produit: 'Crème 35 %', libelle_exact: 'CREME UHT 35% 1L', quantite: 12, prix_unitaire_ht: 5.25, montant_ht: 63, unite_base: 'L', prix_par_unite_base: 5.25, doute: false, motif_doute: null },
+          { produit: 'Levure fraîche', libelle_exact: 'LEVURE FRAICHE 500G', quantite: 1, prix_unitaire_ht: 2.25, montant_ht: 2.25, unite_base: 'kg', prix_par_unite_base: 4.5, doute: false, motif_doute: null }
+        ]
+      }
+    ],
+    devis: []
+  },
   a_valider: [
     {
       id: 31, source: 'app', qualite_image: 'nette', avertissement: null,
