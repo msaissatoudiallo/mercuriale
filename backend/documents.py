@@ -45,6 +45,10 @@ journal = logging.getLogger(__name__)
 RELANCES_SECONDES = (30, 120)
 CODES_SATURATION = (500, 503)
 
+# Ni une facture ni un devis (photo d'autre chose) : décision du call CMO du 16/12,
+# on refuse au lieu de demander « Facture ou devis ? » (bug trouvé en test le 18/12 :
+# l'écran affichait « Plutôt undefined ? » et un document vide pouvait être validé)
+MESSAGE_PAS_UN_DOCUMENT = "Ce document n'est ni une facture ni un devis : envoyez une facture ou un devis."
 # Lecture interrompue (serveur redémarré pendant la lecture, demandé par Aïssatou)
 MESSAGE_INTERROMPUE = "La lecture a été interrompue. Renvoyez le document."
 # Nos relances durent au plus 8 à 9 minutes : au-delà de 10, la lecture est perdue
@@ -70,6 +74,10 @@ class PlusAncienEnAttente(Exception):
         numero = f" n° {ancien['numero_document']}" if ancien.get("numero_document") else ""
         super().__init__(f"Validez d'abord le document{numero} du {date_fr(str(ancien['date_document']))} "
                          "de ce fournisseur : sinon la hausse entre les deux ne serait pas vue.")
+
+
+class DocumentVide(Exception):
+    """Aucune ligne lue sur le document : il n'y a aucun prix à enregistrer."""
 
 
 class FichierRefuse(Exception):
@@ -195,6 +203,13 @@ def lire_document(base: BaseDonnees, document_id: int, contenu: bytes, agent: Ag
             base.modifier("documents", {"lignes_lues": {"erreur": message}}, id=f"eq.{document_id}")
         except ErreurBase:
             pass  # base injoignable aussi : rien de plus à faire, c'est noté dans le journal
+        return
+
+    if lu["type_lu"] == "autre":
+        # Choix : on range une erreur, comme une lecture ratée. L'écran sait déjà
+        # l'afficher (Scanner, envoi groupé, « Infos » d'Aujourd'hui), sans changement.
+        base.modifier("documents", {"lignes_lues": {"erreur": MESSAGE_PAS_UN_DOCUMENT, "type_lu": "autre"},
+                                    "modele_ia": lu["modele"]}, id=f"eq.{document_id}")
         return
 
     normalise = normaliser_document(lu["extraction"], document["type_document"], fournisseur_saisi=fournisseur_saisi)
@@ -507,6 +522,10 @@ def valider_document(base: BaseDonnees, document_id: int, reponse: str,
     verifier_ordre(base, d)
 
     normalise, lignes = lignes_validees(lu, d["type_document"], corrections, date_document)
+    if not lignes:
+        # Sinon : un faux fournisseur « Fournisseur inconnu » et un document vide
+        # dans l'Historique (bug trouvé en test le 18/12). Refuser reste possible.
+        raise DocumentVide()
     fournisseur = trouver_ou_creer_fournisseur(base, d["boulangerie_id"], normalise["fournisseur"])
     # 1. Les prix ; 2. les alertes (factures seulement)
     enregistrer_lignes(base, d, normalise, lignes, fournisseur)

@@ -117,6 +117,29 @@ class TestImportDocuments(unittest.TestCase):
         self.assertEqual((fiche["etat"], fiche["type_document"]), ("a_valider", "facture"))
         self.assertEqual(len(self.client_ia.demandes), 1)  # aucune relecture par l'IA
 
+    def test_ni_facture_ni_devis(self):
+        """Photo d'autre chose : erreur claire, pas de question « Facture ou devis ? » (bug du 18/12)."""
+        web = self.preparer(json.dumps({**json.loads(reponse()), "type_document_lu": "autre", "lignes": []}))
+        identifiant = self.envoyer(web).json()["id"]
+        fiche = web.get(f"/documents/{identifiant}").json()
+        self.assertEqual((fiche["etat"], fiche["message"]), ("erreur", documents.MESSAGE_PAS_UN_DOCUMENT))
+        # Le boulanger peut le retirer de sa liste (refus), mais pas le valider
+        self.assertEqual(web.post(f"/documents/{identifiant}/validation", json={"reponse": "refuser"}).status_code, 200)
+
+    def test_document_sans_ligne_non_validable(self):
+        """Aucune ligne lue : pas de faux fournisseur ni de document vide dans l'Historique (bug du 18/12)."""
+        web = self.preparer(reponse())
+        identifiant = self.envoyer(web).json()["id"]
+        fournisseurs_avant = list(self.supabase.tables.get("fournisseurs", []))
+        # Choix : on simule « aucune ligne » directement, quelle que soit la façon d'y arriver
+        with mock.patch.object(documents, "lignes_validees",
+                               side_effect=lambda lu, t, c, dd: (documents.normaliser_document(lu["extraction"], t), [])):
+            reponse_web = web.post(f"/documents/{identifiant}/validation", json={"reponse": "valider"})
+        self.assertEqual(reponse_web.status_code, 422)
+        self.assertIn("Aucun prix", reponse_web.json()["detail"])
+        self.assertEqual(web.get(f"/documents/{identifiant}").json()["statut"], "en_attente")
+        self.assertEqual(self.supabase.tables.get("fournisseurs", []), fournisseurs_avant)
+
     def test_doublon(self):
         """La même facture envoyée deux fois : la seconde est refusée."""
         web = self.preparer(reponse(), reponse())
