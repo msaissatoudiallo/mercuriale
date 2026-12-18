@@ -4,7 +4,8 @@ Trois étapes, reprises du workflow n8n des CMO (étapes 8, 9 et « App ») :
 1. creer_alertes() : après la validation d'une facture, calcule les alertes,
    fait rédiger les textes et enregistre le tout (à appeler depuis le #19) ;
 2. donnees_alertes() : prépare ce que l'écran Aujourd'hui affiche ;
-3. enregistrer_decision() : note le choix du boulanger.
+3. enregistrer_decision() : note le choix du boulanger ; annuler_decision()
+   et noter_message_envoye() complètent ce choix (#31, test du 18/12).
 
 Rien n'est jamais envoyé au fournisseur ni commandé : une décision est une note.
 """
@@ -51,6 +52,10 @@ class AlerteInconnue(Exception):
 
 class DejaDecidee(Exception):
     """Une autre décision existe, et le boulanger n'a pas demandé à changer d'avis."""
+
+
+class SansDecision(Exception):
+    """Aucune décision « Négocier » sur cette alerte : pas de message à noter comme envoyé."""
 
 
 def boulangerie_courante(base: BaseDonnees) -> dict:
@@ -184,7 +189,9 @@ def fiche_alerte(a: dict, fournisseurs: dict, marche: Marche) -> dict:
 def fiche_decision(d: dict, alerte: dict) -> dict:
     """Une décision, avec son alerte d'origine, dans la forme attendue par les écrans."""
     return {"decision_id": d["id"], "alerte_id": d["alerte_id"], "produit": d["produit"],
-            "fournisseur": d["fournisseur"], "choix": d["choix"], "date": str(d["date"])[:10], "alerte": alerte}
+            "fournisseur": d["fournisseur"], "choix": d["choix"], "date": str(d["date"])[:10],
+            # Pour que l'écran ne propose pas d'envoyer deux fois le même message (test du 18/12)
+            "message_envoye_le": d.get("message_envoye_le"), "alerte": alerte}
 
 
 def dernieres_par_produit(alertes: list[dict]) -> list[dict]:
@@ -252,11 +259,7 @@ def enregistrer_decision(base: BaseDonnees, alerte_id: int, choix: str, changer:
     """
     if choix not in CHOIX:
         raise ValueError(f"Choix inconnu : {choix}")
-    ici = f"eq.{boulangerie_courante(base)['id']}"
-    trouvees = base.lire("alertes", id=f"eq.{alerte_id}", boulangerie_id=ici)
-    if not trouvees:
-        raise AlerteInconnue()
-    alerte = trouvees[0]
+    alerte = alerte_de_la_boulangerie(base, alerte_id)
 
     cette_alerte = f"eq.{alerte_id}"
     existantes = base.lire("decisions", alerte_id=cette_alerte)
@@ -276,6 +279,42 @@ def enregistrer_decision(base: BaseDonnees, alerte_id: int, choix: str, changer:
         return existantes[0]
     if not changer:
         raise DejaDecidee()
+    # Choix : un autre choix efface « message envoyé », qui ne concernait que « Négocier »
     return base.modifier("decisions", {"choix": choix, "date": date.today().isoformat(),
-                                       "modifie_le": datetime.now(timezone.utc).isoformat()},
+                                       "modifie_le": datetime.now(timezone.utc).isoformat(),
+                                       "message_envoye_le": None},
                          alerte_id=cette_alerte)[0]
+
+
+def alerte_de_la_boulangerie(base: BaseDonnees, alerte_id: int) -> dict:
+    """L'alerte demandée, si elle appartient à la boulangerie courante. Lève AlerteInconnue sinon."""
+    trouvees = base.lire("alertes", id=f"eq.{alerte_id}",
+                         boulangerie_id=f"eq.{boulangerie_courante(base)['id']}")
+    if not trouvees:
+        raise AlerteInconnue()
+    return trouvees[0]
+
+
+def annuler_decision(base: BaseDonnees, alerte_id: int) -> None:
+    """Annule la décision : l'alerte revient dans « À décider » (bouton « Annuler », test du 18/12).
+
+    Choix : sans effet si aucune décision n'existe (double clic sur « Annuler »).
+    """
+    alerte_de_la_boulangerie(base, alerte_id)
+    base.supprimer("decisions", alerte_id=f"eq.{alerte_id}")
+
+
+def noter_message_envoye(base: BaseDonnees, alerte_id: int) -> dict:
+    """Note que le boulanger a envoyé ou copié son message de négociation.
+
+    Mercuriale n'envoie rien : c'est le boulanger qui envoie. On garde seulement
+    la date, pour que l'écran affiche « Message copié ou envoyé le ... » au lieu de
+    proposer de l'envoyer à nouveau (test du 18/12 avec Jane).
+    Retourne la ligne de la table decisions. Lève AlerteInconnue ou SansDecision.
+    """
+    alerte_de_la_boulangerie(base, alerte_id)
+    modifiees = base.modifier("decisions", {"message_envoye_le": datetime.now(timezone.utc).isoformat()},
+                              alerte_id=f"eq.{alerte_id}", choix="eq.Négocier")
+    if not modifiees:
+        raise SansDecision()
+    return modifiees[0]

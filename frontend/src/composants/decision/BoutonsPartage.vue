@@ -12,10 +12,15 @@
 import Icone from '../Icone.vue'
 import { annoncer, etat } from '../../etat.js'
 import { ICONE_COPIER, ICONE_NEGO, ICONE_OK } from '../../outils/icones.js'
+import { noterMessageEnvoye } from '../../actions.js'
 
 const props = defineProps({
   // Le texte du message à envoyer au commercial
   message: { type: String, required: true },
+  // L'alerte du message : sert à noter qu'il est parti (test du 18/12)
+  alerteId: { type: [Number, String], required: true },
+  // Date d'envoi déjà notée : le bouton principal devient « Renvoyer »
+  envoyeLe: { type: String, default: null },
 })
 
 // Le navigateur sait-il ouvrir le partage du téléphone ?
@@ -26,6 +31,7 @@ function copier() {
   const fini = () => {
     etat.copie = true
     annoncer('Message copié.')
+    noterMessageEnvoye(props.alerteId)
   }
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(props.message).then(fini, fini)
   else fini()
@@ -33,14 +39,15 @@ function copier() {
 
 /** Ouvre le partage du téléphone (SMS, WhatsApp, e-mail...). Une annulation n'est pas une erreur. */
 function envoyer() {
-  navigator.share({ text: props.message }).catch(() => {})
+  navigator.share({ text: props.message }).then(() => noterMessageEnvoye(props.alerteId), () => {})
 }
 </script>
 
 <template>
   <div class="pied-ligne-message">
-    <button v-if="partage" type="button" class="btn btn-principal" @click="envoyer">
-      <Icone :d="ICONE_NEGO" :taille="20" couleur="#141418" />Envoyer le message
+    <!-- Déjà envoyé : bouton discret, pour ne pas inviter à l'envoyer deux fois -->
+    <button v-if="partage" type="button" :class="envoyeLe ? 'btn btn-plein' : 'btn btn-principal'" @click="envoyer">
+      <Icone :d="ICONE_NEGO" :taille="20" couleur="#141418" />{{ envoyeLe ? 'Renvoyer' : 'Envoyer le message' }}
     </button>
     <button
       type="button"

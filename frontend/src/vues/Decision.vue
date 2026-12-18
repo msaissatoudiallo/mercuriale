@@ -27,10 +27,10 @@ import BlocMarche from '../composants/decision/BlocMarche.vue'
 import BoutonsPartage from '../composants/decision/BoutonsPartage.vue'
 import CartePrix from '../composants/decision/CartePrix.vue'
 import FeuilleChanger from '../composants/decision/FeuilleChanger.vue'
-import { envoyerDecision } from '../actions.js'
+import { annulerDecision, envoyerDecision } from '../actions.js'
 import { etat } from '../etat.js'
 import { court, dateFr, eur0, sansOrphelin } from '../outils/formats.js'
-import { ICONE_CHANGER, ICONE_GARDER, ICONE_INFO, ICONE_NEGO, RETOUR } from '../outils/icones.js'
+import { ICONE_CHANGER, ICONE_GARDER, ICONE_INFO, ICONE_NEGO, ICONE_OK, RETOUR } from '../outils/icones.js'
 
 const route = useRoute()
 const router = useRouter()
@@ -102,6 +102,16 @@ function decider(choix) {
     })
 }
 
+/** « Annuler » juste après la décision : l'alerte revient dans « À décider », sur cet écran. */
+function annuler() {
+  if (envoi.value) return
+  envoi.value = true
+  erreur.value = ''
+  annulerDecision(alerte.value)
+    .catch(() => { erreur.value = "La décision n'a pas pu être annulée. Réessayez." })
+    .finally(() => { envoi.value = false })
+}
+
 /** « Passer chez ... » : s'il y a des doutes, on les montre d'abord dans la feuille du bas. */
 function passer() {
   if (ailleurs.value && alerte.value.doutes) etat.sheet = { type: 'changer' }
@@ -161,6 +171,8 @@ const confirmation = computed(() => {
 // Le message de négociation est-il à montrer (cas 1 ou 2, choix « Négocier ») ?
 const negoResultat = computed(() => !!resultat.value && resultat.value.choix === 'Négocier' && !!alerte.value.message_negociation)
 const negoDecidee = computed(() => !!decidee.value && decidee.value.choix === 'Négocier' && !!alerte.value.message_negociation)
+// Date d'envoi du message de négociation, s'il est déjà parti (cas 1 ou 2)
+const envoyeLe = computed(() => (resultat.value || decidee.value || {}).message_envoye_le || null)
 // Cas 3 : on décide (alerte ouverte, ou changement d'avis)
 const aDecider = computed(() => !!alerte.value && !resultat.value && (!decidee.value || changer.value))
 </script>
@@ -197,12 +209,18 @@ const aDecider = computed(() => !!alerte.value && !resultat.value && (!decidee.v
       </div>
       <p style="margin: 0; font-size: 16px; line-height: 1.48">{{ confirmation.texte }}</p>
       <div v-if="negoResultat" class="message-box">{{ alerte.message_negociation }}</div>
+      <p v-if="negoResultat && envoyeLe" class="message-envoye"><Icone :d="ICONE_OK" :taille="16" />Message copié ou envoyé le {{ dateFr(envoyeLe) }}</p>
     </section>
-    <!-- Avec un message à envoyer, le retour passe dans la page et le plateau garde les boutons du message -->
-    <div v-if="negoResultat" class="suite-decision"><a class="btn-texte" href="#/">Retour à Aujourd'hui</a></div>
+    <div v-if="erreur" class="bandeau-danger" role="alert">{{ erreur }}</div>
+    <!-- Une erreur de clic se corrige ici, sans repasser par « Changer d'avis » (test du 18/12) -->
+    <div class="suite-decision">
+      <button type="button" class="btn-texte sec" :disabled="envoi" @click="annuler">Annuler cette décision</button>
+      <!-- Avec un message à envoyer, le retour passe dans la page et le plateau garde les boutons du message -->
+      <a v-if="negoResultat" class="btn-texte" href="#/">Retour à Aujourd'hui</a>
+    </div>
     <PiedAction court>
       <div class="pied-action-interne">
-        <BoutonsPartage v-if="negoResultat" :message="alerte.message_negociation" />
+        <BoutonsPartage v-if="negoResultat" :message="alerte.message_negociation" :alerte-id="alerte.id" :envoye-le="envoyeLe" />
         <a v-else class="btn btn-principal btn-plein" href="#/">Retour à Aujourd'hui</a>
       </div>
     </PiedAction>
@@ -217,6 +235,7 @@ const aDecider = computed(() => !!alerte.value && !resultat.value && (!decidee.v
       <template v-if="negoDecidee">
         <p class="rang-sous" style="margin: 0">Relisez-le et envoyez-le vous-même : Mercuriale ne contacte jamais vos fournisseurs.</p>
         <div class="message-box">{{ alerte.message_negociation }}</div>
+        <p v-if="envoyeLe" class="message-envoye"><Icone :d="ICONE_OK" :taille="16" />Message copié ou envoyé le {{ dateFr(envoyeLe) }}</p>
       </template>
     </section>
     <div class="suite-decision">
@@ -224,7 +243,7 @@ const aDecider = computed(() => !!alerte.value && !resultat.value && (!decidee.v
     </div>
     <!-- Plateau seulement s'il y a un message à envoyer -->
     <PiedAction v-if="negoDecidee" court>
-      <div class="pied-action-interne"><BoutonsPartage :message="alerte.message_negociation" /></div>
+      <div class="pied-action-interne"><BoutonsPartage :message="alerte.message_negociation" :alerte-id="alerte.id" :envoye-le="envoyeLe" /></div>
     </PiedAction>
   </template>
 

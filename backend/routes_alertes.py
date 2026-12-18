@@ -1,7 +1,12 @@
 """Routes des alertes et des décisions (ticket #31).
 
 - GET  /alertes   : ce que l'écran Aujourd'hui affiche ;
-- POST /decisions : le choix du boulanger sur une alerte.
+- POST /decisions : le choix du boulanger sur une alerte ;
+- POST /decisions/{alerte_id}/annulation : le bouton « Annuler » juste après ;
+- POST /decisions/{alerte_id}/message-envoye : le message de négociation est parti.
+
+Choix : POST et pas DELETE pour l'annulation, car le serveur n'autorise que
+GET et POST depuis les écrans (CORS, main.py).
 
 Choix : ce fichier traduit seulement les demandes et les erreurs du web. Les
 règles sont dans alertes.py, pour pouvoir les tester sans serveur.
@@ -12,7 +17,8 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from alertes import AlerteInconnue, DejaDecidee, donnees_alertes, enregistrer_decision
+from alertes import (AlerteInconnue, DejaDecidee, SansDecision, annuler_decision, donnees_alertes,
+                     enregistrer_decision, noter_message_envoye)
 from base_donnees import BaseDonnees, ErreurBase, obtenir_base
 from marche import Marche, obtenir_marche
 
@@ -62,3 +68,29 @@ def decider(demande: DemandeDecision, base: BaseDonnees = Depends(base_ou_503)) 
     except ErreurBase as erreur:
         raise HTTPException(503, str(erreur)) from erreur
     return {"decision_id": d["id"], "alerte_id": d["alerte_id"], "choix": d["choix"], "date": str(d["date"])[:10]}
+
+
+@router.post("/decisions/{alerte_id}/annulation")
+def annuler(alerte_id: int, base: BaseDonnees = Depends(base_ou_503)) -> dict:
+    """Annule la décision : l'alerte revient dans « À décider »."""
+    try:
+        annuler_decision(base, alerte_id)
+    except AlerteInconnue as erreur:
+        raise HTTPException(404, "Cette alerte n'existe pas.") from erreur
+    except ErreurBase as erreur:
+        raise HTTPException(503, str(erreur)) from erreur
+    return {"alerte_id": alerte_id, "annulee": True}
+
+
+@router.post("/decisions/{alerte_id}/message-envoye")
+def message_envoye(alerte_id: int, base: BaseDonnees = Depends(base_ou_503)) -> dict:
+    """Note la date d'envoi du message de négociation. Rien n'est envoyé par Mercuriale."""
+    try:
+        d = noter_message_envoye(base, alerte_id)
+    except AlerteInconnue as erreur:
+        raise HTTPException(404, "Cette alerte n'existe pas.") from erreur
+    except SansDecision as erreur:
+        raise HTTPException(409, "Aucune négociation n'est notée pour cette alerte.") from erreur
+    except ErreurBase as erreur:
+        raise HTTPException(503, str(erreur)) from erreur
+    return {"alerte_id": alerte_id, "message_envoye_le": d["message_envoye_le"]}
