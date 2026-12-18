@@ -979,7 +979,7 @@ a.rang:active, button.rang:active { background: var(--surface-alt); }
 }
 /* Action secondaire rangée dans la page, sous la carte (jamais dans le pied fixe) */
 .suite-decision { display: flex; justify-content: center; flex-wrap: wrap; gap: 4px 12px; }
-/* « Message envoyé le ... » sous le message de négociation (test du 18/12) */
+/* « Message copié ou envoyé le ... » sous le message de négociation (test du 18/12) */
 .message-envoye { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 14px; font-weight: 600; color: var(--pistache); }
 .rappel-changer { margin: 0 6px; text-align: center; }
 .suite-decision > .btn { max-width: 430px; }

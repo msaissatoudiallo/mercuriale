@@ -128,7 +128,7 @@ export function annulerDecision(alerte) {
 
 /**
  * Note que le boulanger a envoyé ou copié son message de négociation
- * (test du 18/12) : au retour sur l'écran, il voit « Message envoyé le... »
+ * (test du 18/12) : au retour sur l'écran, il voit « Message copié ou envoyé le... »
  * au lieu d'un bouton qui l'invite à l'envoyer de nouveau. Mercuriale
  * n'envoie rien : seule la date est gardée. Une erreur n'empêche pas l'envoi
  * (déjà fait par le téléphone) : elle est seulement écrite dans la console.

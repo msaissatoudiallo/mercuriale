@@ -209,7 +209,7 @@ const aDecider = computed(() => !!alerte.value && !resultat.value && (!decidee.v
       </div>
       <p style="margin: 0; font-size: 16px; line-height: 1.48">{{ confirmation.texte }}</p>
       <div v-if="negoResultat" class="message-box">{{ alerte.message_negociation }}</div>
-      <p v-if="negoResultat && envoyeLe" class="message-envoye"><Icone :d="ICONE_OK" :taille="16" />Message envoyé le {{ dateFr(envoyeLe) }}</p>
+      <p v-if="negoResultat && envoyeLe" class="message-envoye"><Icone :d="ICONE_OK" :taille="16" />Message copié ou envoyé le {{ dateFr(envoyeLe) }}</p>
     </section>
     <div v-if="erreur" class="bandeau-danger" role="alert">{{ erreur }}</div>
     <!-- Une erreur de clic se corrige ici, sans repasser par « Changer d'avis » (test du 18/12) -->
@@ -235,7 +235,7 @@ const aDecider = computed(() => !!alerte.value && !resultat.value && (!decidee.v
       <template v-if="negoDecidee">
         <p class="rang-sous" style="margin: 0">Relisez-le et envoyez-le vous-même : Mercuriale ne contacte jamais vos fournisseurs.</p>
         <div class="message-box">{{ alerte.message_negociation }}</div>
-        <p v-if="envoyeLe" class="message-envoye"><Icone :d="ICONE_OK" :taille="16" />Message envoyé le {{ dateFr(envoyeLe) }}</p>
+        <p v-if="envoyeLe" class="message-envoye"><Icone :d="ICONE_OK" :taille="16" />Message copié ou envoyé le {{ dateFr(envoyeLe) }}</p>
       </template>
     </section>
     <div class="suite-decision">

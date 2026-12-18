@@ -304,7 +304,7 @@ def noter_message_envoye(base: BaseDonnees, alerte_id: int) -> dict:
     """Note que le boulanger a envoyé ou copié son message de négociation.
 
     Mercuriale n'envoie rien : c'est le boulanger qui envoie. On garde seulement
-    la date, pour que l'écran affiche « Message envoyé le ... » au lieu de
+    la date, pour que l'écran affiche « Message copié ou envoyé le ... » au lieu de
     proposer de l'envoyer à nouveau (test du 18/12 avec Jane).
     Retourne la ligne de la table decisions. Lève AlerteInconnue ou SansDecision.
     """
