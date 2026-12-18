@@ -21,7 +21,7 @@ const props = defineProps({
   id: { type: [String, Number], required: true },
 })
 
-// État de l'aperçu : null (jamais ouvert), ou { statut, ouvert, url, pdf }
+// État de l'aperçu : null (jamais ouvert), ou { statut (« charge » en démo, puis « ok »), ouvert, url, pdf }
 const a = computed(() => etat.apercus[props.id] || null)
 // La photo est-elle sur cet appareil ? Sinon, pas de bouton qui ne montrerait rien
 const disponible = computed(() => apercuDisponible(props.id))
@@ -41,8 +41,5 @@ const disponible = computed(() => apercuDisponible(props.id))
       </template>
       <a v-else :href="a.url" target="_blank" rel="noopener" aria-label="Ouvrir la photo en grand"><img :src="a.url" alt="Photo du document envoyé" /></a>
     </div>
-    <!-- non-garde (mode réel, #19) : la photo n'est gardée qu'en mémoire pendant la lecture (RGPD) -->
-    <div v-else-if="a.statut === 'non-garde'" class="carte vide">Mercuriale ne garde pas vos photos après la lecture (protection des données) : comparez avec votre document papier.</div>
-    <div v-else class="carte vide">{{ a.statut === 'absent' ? 'Aperçu indisponible pour ce document (envoyé avant la mise à jour, ou trop lourd).' : "L'aperçu n'a pas pu être chargé." }}</div>
   </template>
 </template>
