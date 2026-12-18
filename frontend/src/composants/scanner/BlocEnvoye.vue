@@ -41,7 +41,9 @@ const situation = computed(() => {
 
 // Type à confirmer : « un devis », « une facture », et les phrases qui vont avec
 const UN = { facture: 'une facture', devis: 'un devis' }
-const typeLu = computed(() => (r.value && r.value.typeLu) || null)
+// Choix : seul un type connu est proposé. Un autre (« autre », ou un nouveau
+// type côté serveur) donne la question neutre, jamais « Plutôt undefined ? ».
+const typeLu = computed(() => (r.value && UN[r.value.typeLu] ? r.value.typeLu : null))
 const titreType = computed(() => (typeLu.value ? 'Plutôt ' + UN[typeLu.value] + '\u00A0?' : 'Facture ou devis\u00A0?'))
 const messageType = computed(() =>
   typeLu.value

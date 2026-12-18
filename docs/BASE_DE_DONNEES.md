@@ -11,7 +11,7 @@ On **reprend leur structure** (les colonnes et les contrôles ont fait leurs pre
 1. **Une boulangerie ne voit que ses données** (brief CMO, point 15) : une table `boulangeries`, et un lien vers elle dans chaque table.
 2. **Les devis sont séparés des factures** (call du 16/12) : deux tunnels, deux tables de lignes.
 3. **Une table `fournisseurs`** : un fournisseur a un identifiant, plusieurs noms possibles (« LEDUC SAS » et « Grossiste Leduc ») et des coordonnées pour préremplir le message de négociation (brief CMO, point 23).
-4. **Les fichiers envoyés ne sont plus stockés dans la base** : ils vont dans un espace de stockage privé, et sont effacés après lecture.
+4. **Les fichiers envoyés ne sont plus stockés dans la base** : ils ne sont enregistrés nulle part : le serveur les garde en mémoire le temps de la lecture, puis les oublie (depuis le 17/12, #57).
 
 ## Les tables, en un coup d'œil
 
@@ -138,7 +138,7 @@ Unique : (`boulangerie_id`, `nom`).
 | `fournisseur_id` | bigint → `fournisseurs` | rempli à la validation | nouveau (texte libre chez les CMO) |
 | `fournisseur_lu` | texte | le nom tel que l'IA l'a lu | CMO (`fournisseur`) |
 | `numero_document`, `date_document` | texte, date | pour repérer les doublons | CMO |
-| `nom_fichier`, `chemin_fichier` | texte | nom d'origine et emplacement dans le stockage privé | CMO + nouveau |
+| `nom_fichier`, `chemin_fichier` | texte | nom d'origine ; `chemin_fichier` reste vide, car aucun fichier n'est enregistré | CMO + nouveau |
 | `lignes_lues` | jsonb | les lignes lues par l'IA, avant validation | CMO (`lignes`) |
 | `nb_lignes`, `nb_doutes` | entier | résumé pour l'écran Valider | CMO |
 | `qualite_image`, `informations` | texte | remarques de l'IA (photo floue…) | CMO |
@@ -205,8 +205,7 @@ Les données INSEE et BCE, mises à jour une fois par jour. Elles sont publiques
 Chez les CMO, la photo ou le PDF est enregistré dans la base (`a_valider_fichiers`, en base64) et effacé au bout de 8 jours.
 
 Chez nous :
-- le fichier va dans un **espace de stockage Supabase privé** (bucket non public), et `documents.chemin_fichier` indique où il est ;
-- il est **effacé dès que le document est validé ou refusé**, et au plus tard après 8 jours ;
+- le fichier n'est **jamais enregistré** : le serveur le garde en mémoire le temps de la lecture, puis l'oublie (décision du 17/12, #57) ;
 - seuls les prix extraits sont gardés.
 
 C'est plus léger pour la base et c'est un meilleur argument RGPD (brief CMO, point 16).
@@ -228,7 +227,7 @@ C'est plus léger pour la base et c'est un meilleur argument RGPD (brief CMO, po
 
 | Question | Avec qui |
 |---|---|
-| Le stockage des fichiers dans un bucket privé, plutôt qu'en base64 dans la base | Melvyn |
+| Ne jamais enregistrer les fichiers, plutôt que les garder en base64 dans la base (d'abord un bucket privé, abandonné le 17/12, #57) | Melvyn |
 | Retirer la boîte à messages (`genre`) et le résumé du lundi pour jeudi | Melvyn, puis CMO |
 | Faut-il relier `produit` au référentiel `data/schema/produits.csv` du binôme data ? Pour jeudi, on garde le nom en texte, comme les CMO | Audrey |
 | Vérifier que le script des CMO du 19/11 est bien celui qui tourne aujourd'hui | Kevin, avec l'accès à leur Supabase |

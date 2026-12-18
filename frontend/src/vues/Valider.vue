@@ -90,7 +90,9 @@ function repondreDocument(reponse, reprendre = false) {
   erreur.value = ''
   envoyerValidation(id.value, reponse, reprendre).catch((e) => {
     // 423 : la phrase du serveur dit quel document plus ancien valider d'abord
-    erreur.value = e && e.statut === 423 ? e.message : "La réponse n'a pas pu être envoyée. Vérifiez la connexion, puis réessayez."
+    // 423 (ordre de validation) et 422 (aucun prix lu) : la phrase du serveur dit
+    // quoi faire. Les autres erreurs sont des pannes de connexion.
+    erreur.value = e && (e.statut === 423 || e.statut === 422) ? e.message : "La réponse n'a pas pu être envoyée. Vérifiez la connexion, puis réessayez."
   })
 }
 </script>
