@@ -28,7 +28,7 @@ import Squelettes from '../composants/Squelettes.vue'
 import ApercuDocument from '../composants/valider/ApercuDocument.vue'
 import FeuilleCorrection from '../composants/valider/FeuilleCorrection.vue'
 import LigneLue from '../composants/valider/LigneLue.vue'
-import { envoyerValidation } from '../actions.js'
+import { enregistrerDate, envoyerValidation } from '../actions.js'
 import { etat } from '../etat.js'
 import { dateCourte, dateFr, estSuspect, libelleTypeDoc } from '../outils/formats.js'
 import { ICONE_BOUCLIER, ICONE_INFO, ICONE_OK, ICONE_PHOTO, RETOUR } from '../outils/icones.js'
@@ -67,6 +67,10 @@ const suspect = computed(() => estSuspect(v.value))
 const attendre = computed(() => v.value.attendre)
 // Une date douteuse : on propose de la corriger
 const dateDouteuse = computed(() => !!v.value.avertissement && /date/i.test(v.value.avertissement))
+// Ce document en bloque un autre (« Validez d'abord... ») : sa date est peut-être mal lue
+const bloqueUnAutre = computed(() => ((etat.donnees && etat.donnees.a_valider) || []).some((x) => x.attendre && String(x.attendre.id) === String(id.value)))
+// Le champ date : date douteuse, ordre de validation en jeu (remarque de Jane, PR #68), ou déjà corrigée
+const montrerDate = computed(() => dateDouteuse.value || !!attendre.value || bloqueUnAutre.value || !!etat.dates[id.value])
 
 const typeDoc = computed(() => libelleTypeDoc(v.value.type_document))
 
@@ -82,8 +86,9 @@ const erreur = ref('')
 /** Envoie « valider » ou « refuser » ; en cas d'échec, l'erreur s'affiche en haut. */
 function repondreDocument(reponse, reprendre = false) {
   erreur.value = ''
-  envoyerValidation(id.value, reponse, reprendre).catch(() => {
-    erreur.value = "La réponse n'a pas pu être envoyée. Vérifiez la connexion, puis réessayez."
+  envoyerValidation(id.value, reponse, reprendre).catch((e) => {
+    // 423 : la phrase du serveur dit quel document plus ancien valider d'abord
+    erreur.value = e && e.statut === 423 ? e.message : "La réponse n'a pas pu être envoyée. Vérifiez la connexion, puis réessayez."
   })
 }
 </script>
@@ -146,10 +151,10 @@ function repondreDocument(reponse, reprendre = false) {
           <span v-else class="pastille baisse">Tout est lisible</span>
         </div>
         <BandeauDanger v-if="v.avertissement" titre="Attention" :message="v.avertissement" />
-        <div v-if="dateDouteuse" class="carte carte-interne" style="padding: 14px 16px">
+        <div v-if="montrerDate" class="carte carte-interne" style="padding: 14px 16px">
           <div class="champ">
             <label for="champ-date">Date imprimée sur le document</label>
-            <input id="champ-date" type="date" :value="etat.dates[id] || v.date_document || ''" @change="etat.dates[id] = $event.target.value" />
+            <input id="champ-date" type="date" :value="etat.dates[id] || v.date_document || ''" @change="enregistrerDate(id, $event.target.value)" />
           </div>
         </div>
         <div v-if="attendre" class="encadre-info" role="status">
@@ -189,10 +194,10 @@ function repondreDocument(reponse, reprendre = false) {
         <span v-else class="pastille baisse">Tout est lisible</span>
       </div>
       <BandeauDanger v-if="v.avertissement" titre="Attention" :message="v.avertissement" />
-      <div v-if="dateDouteuse" class="carte carte-interne" style="padding: 14px 16px">
+      <div v-if="montrerDate" class="carte carte-interne" style="padding: 14px 16px">
         <div class="champ">
           <label for="champ-date">Date imprimée sur le document</label>
-          <input id="champ-date" type="date" :value="etat.dates[id] || v.date_document || ''" @change="etat.dates[id] = $event.target.value" />
+          <input id="champ-date" type="date" :value="etat.dates[id] || v.date_document || ''" @change="enregistrerDate(id, $event.target.value)" />
         </div>
       </div>
       <div v-if="attendre" class="encadre-info" role="status">

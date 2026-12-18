@@ -18,6 +18,7 @@ une dépendance de plus (python-multipart), pour un seul fichier par envoi.
 """
 
 import logging
+from datetime import date
 from typing import Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
@@ -61,6 +62,12 @@ def client_ia_ou_503(client=Depends(client_ia_ou_none)):
     return client
 
 
+class DemandeDate(BaseModel):
+    """La date imprimée sur le document, corrigée par le boulanger (AAAA-MM-JJ, sinon erreur 422)."""
+
+    date_document: date
+
+
 class DemandeType(BaseModel):
     """Le type confirmé par le boulanger."""
 
@@ -83,6 +90,9 @@ def traduire(erreur: Exception) -> HTTPException:
         return HTTPException(409, "Ce document a déjà été traité, ou sa lecture n'est pas terminée.")
     if isinstance(erreur, documents.FichierRefuse):
         return HTTPException(400, str(erreur))
+    if isinstance(erreur, documents.PlusAncienEnAttente):
+        # 423 (« verrouillé ») et pas 409 : l'écran lit 409 comme « déjà traité »
+        return HTTPException(423, str(erreur))
     return HTTPException(503, str(erreur))  # ErreurBase
 
 
@@ -126,6 +136,15 @@ def suivre(document_id: int, base: BaseDonnees = Depends(base_ou_503)) -> dict:
         raise traduire(erreur) from erreur
 
 
+@router.post("/{document_id}/date")
+def corriger_date(document_id: int, demande: DemandeDate, base: BaseDonnees = Depends(base_ou_503)) -> dict:
+    """Le boulanger corrige la date : enregistrée tout de suite, l'ordre de validation est recalculé."""
+    try:
+        return documents.corriger_date(base, document_id, demande.date_document)
+    except (documents.DocumentInconnu, documents.DejaTraite, ErreurBase) as erreur:
+        raise traduire(erreur) from erreur
+
+
 @router.post("/{document_id}/type")
 def confirmer_type(document_id: int, demande: DemandeType, base: BaseDonnees = Depends(base_ou_503)) -> dict:
     """Le boulanger confirme l'autre type : les calculs sont refaits, sans relire."""
@@ -148,7 +167,7 @@ def valider(document_id: int, demande: DemandeValidation, taches: BackgroundTask
     try:
         resultat, facture = documents.valider_document(base, document_id, demande.reponse,
                                                        demande.corrections, demande.date_document)
-    except (documents.DocumentInconnu, documents.DejaTraite, ErreurBase) as erreur:
+    except (documents.DocumentInconnu, documents.DejaTraite, documents.PlusAncienEnAttente, ErreurBase) as erreur:
         raise traduire(erreur) from erreur
     if facture and client is not None:
         taches.add_task(alertes.rediger_alertes, base, facture["boulangerie"], facture, AgentRedaction(client))

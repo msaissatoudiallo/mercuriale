@@ -27,14 +27,14 @@ si on veut revoir la photo plus tard.
 
 import logging
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
 from agents.agent import Agent, ErreurAgent
 from agents.agent_lecture import TAILLE_MAX, TYPES_ANNONCES, TYPES_MIME_ACCEPTES, AgentLecture
 from agents.agent_redaction import AgentRedaction
 from alertes import boulangerie_courante, creer_alertes
 from base_donnees import BaseDonnees, ErreurBase
-from calculs import est_doublon, normaliser_document, sans_accent
+from calculs import date_fr, est_doublon, meme_fournisseur, normaliser_document, sans_accent
 
 journal = logging.getLogger(__name__)
 
@@ -60,6 +60,16 @@ class DocumentInconnu(Exception):
 
 class DejaTraite(Exception):
     """Le document a déjà été validé ou refusé : on ne le traite pas deux fois."""
+
+
+class PlusAncienEnAttente(Exception):
+    """Un document plus ancien du même fournisseur attend : il faut le valider d'abord (règle des CMO)."""
+
+    def __init__(self, ancien: dict):
+        self.ancien = ancien
+        numero = f" n° {ancien['numero_document']}" if ancien.get("numero_document") else ""
+        super().__init__(f"Validez d'abord le document{numero} du {date_fr(str(ancien['date_document']))} "
+                         "de ce fournisseur : sinon la hausse entre les deux ne serait pas vue.")
 
 
 class FichierRefuse(Exception):
@@ -286,7 +296,8 @@ def fiche_document(d: dict, heure: datetime | None = None) -> dict:
     if "erreur" in lu:
         return {**fiche, "etat": "erreur", "message": lu["erreur"]}
 
-    normalise = normaliser_document(lu["extraction"], d["type_document"], fournisseur_saisi=lu.get("fournisseur_saisi"))
+    normalise = normaliser_document(avec_date_corrigee(lu), d["type_document"],
+                                    fournisseur_saisi=lu.get("fournisseur_saisi"))
     fiche.update({
         "fournisseur": normalise["fournisseur"],
         "numero_document": normalise["numero_document"],
@@ -309,12 +320,44 @@ def fiche_document(d: dict, heure: datetime | None = None) -> dict:
     return {**fiche, "etat": "a_valider"}
 
 
+# Les documents lus, prêts à valider (avec ou sans question sur le type)
+ETATS_LUS = ("a_valider", "type_a_confirmer")
+# Plus de 4 mois d'écart : la date du plus ancien est sans doute mal lue (même seuil que
+# « Date surprenante » dans calculs.py). Il ne bloque pas : sa date sera corrigée à la validation.
+ECART_MAX = timedelta(days=120)
+
+
+def plus_ancien_en_attente(fiche: dict, fiches: list[dict]) -> dict | None:
+    """Le document plus ancien à valider d'abord, ou None (règle « attendre » des CMO, #19).
+
+    Même fournisseur, même type, date plus ancienne, lu et pas encore validé :
+    sinon la hausse entre les deux factures ne serait pas vue (le prix
+    « d'avant » arriverait après). Le plus ancien de tous, pour valider dans l'ordre.
+    Choix : un document daté de plus de 4 mois avant ne bloque pas (date sans
+    doute mal lue, cas de la photo floue lue « 2024 » au test du 18/12).
+    """
+    if fiche.get("etat") not in ETATS_LUS:
+        return None
+    jour = date.fromisoformat(str(fiche["date_document"])[:10])
+    anciens = [x for x in fiches if x["id"] != fiche["id"] and x.get("etat") in ETATS_LUS
+               and x["type_document"] == fiche["type_document"] and meme_fournisseur(x, fiche)
+               and jour - ECART_MAX <= date.fromisoformat(str(x["date_document"])[:10]) < jour]
+    ancien = min(anciens, key=lambda x: (str(x["date_document"]), x["id"]), default=None)
+    return ({"id": ancien["id"], "numero_document": ancien.get("numero_document"),
+             "date_document": ancien["date_document"]} if ancien else None)
+
+
+def fiches_en_attente(base: BaseDonnees, boulangerie_id: str) -> list[dict]:
+    """Les documents en attente d'une boulangerie, chacun avec « attendre » (None ou le plus ancien)."""
+    attente = base.lire("documents", boulangerie_id=f"eq.{boulangerie_id}", statut="eq.en_attente",
+                        order="created_at.desc", limit="50")
+    fiches = [fiche_document(d) for d in attente]
+    return [{**f, "attendre": plus_ancien_en_attente(f, fiches)} for f in fiches]
+
+
 def documents_a_traiter(base: BaseDonnees) -> list[dict]:
     """Les documents en attente de la boulangerie : en lecture, à valider ou en erreur."""
-    boulangerie = boulangerie_courante(base)
-    attente = base.lire("documents", boulangerie_id=f"eq.{boulangerie['id']}", statut="eq.en_attente",
-                        order="created_at.desc", limit="50")
-    return [fiche_document(d) for d in attente]
+    return fiches_en_attente(base, boulangerie_courante(base)["id"])
 
 
 # ---------- 4. Confirmer l'autre type ----------
@@ -337,6 +380,31 @@ def changer_type(base: BaseDonnees, document_id: int, nouveau_type: str) -> dict
     normalise = normaliser_document(lu["extraction"], nouveau_type, fournisseur_saisi=lu.get("fournisseur_saisi"))
     modifie = base.modifier("documents", {"type_document": nouveau_type, "lignes_lues": lu,
                                           "nb_doutes": normalise["nb_doutes"]}, id=f"eq.{document_id}")
+    return fiche_document(modifie[0])
+
+
+def avec_date_corrigee(lu: dict) -> dict:
+    """La lecture de l'IA, avec la date corrigée par le boulanger s'il l'a changée."""
+    if lu.get("date_corrigee"):
+        return {**lu["extraction"], "date": lu["date_corrigee"]}
+    return lu["extraction"]
+
+
+def corriger_date(base: BaseDonnees, document_id: int, nouvelle_date: date) -> dict:
+    """Le boulanger corrige la date avant de valider : elle est enregistrée tout de suite.
+
+    Remarque de Jane (PR #68) : la règle « attendre » comparait les dates lues
+    par l'IA. Une date mal lue pouvait bloquer une autre facture à tort, ou
+    faire valider dans le désordre. Avec la date corrigée enregistrée, l'ordre
+    est recalculé aussitôt. Sans relecture : aucun appel à l'IA.
+    """
+    d = document_de_la_boulangerie(base, document_id)
+    lu = d.get("lignes_lues") or {}
+    if d["statut"] != "en_attente" or "extraction" not in lu:
+        raise DejaTraite()
+    iso = nouvelle_date.isoformat()
+    modifie = base.modifier("documents", {"date_document": iso, "lignes_lues": {**lu, "date_corrigee": iso}},
+                            id=f"eq.{document_id}")
     return fiche_document(modifie[0])
 
 
@@ -411,6 +479,11 @@ def valider_document(base: BaseDonnees, document_id: int, reponse: str,
     if d["statut"] != "en_attente":
         raise DejaTraite()
     lu = d.get("lignes_lues") or {}
+    if reponse == "valider" and "extraction" in lu:
+        # L'écran désactive déjà « Valider » ; le serveur fait respecter la règle (autre onglet...)
+        ici = next(f for f in fiches_en_attente(base, d["boulangerie_id"]) if f["id"] == document_id)
+        if ici["attendre"]:
+            raise PlusAncienEnAttente(ici["attendre"])
     if reponse == "refuser" or "extraction" not in lu:
         # Refuser reste possible pendant la lecture ou après une erreur
         base.modifier("documents", {"statut": "refusee", "traite_le": maintenant()}, id=f"eq.{document_id}")
@@ -419,6 +492,8 @@ def valider_document(base: BaseDonnees, document_id: int, reponse: str,
     # Les calculs, refaits sur la lecture corrigée (l'IA a lu, le code calcule)
     lignes_brutes, ignorees = appliquer_corrections(lu["extraction"], corrections)
     extraction = {**lu["extraction"], "lignes": lignes_brutes}
+    # La date corrigée à la validation, sinon celle corrigée avant (corriger_date)
+    date_document = date_document or lu.get("date_corrigee")
     if date_document:
         extraction["date"] = date_document
     normalise = normaliser_document(extraction, d["type_document"], fournisseur_saisi=lu.get("fournisseur_saisi"))
