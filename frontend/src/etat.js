@@ -13,6 +13,7 @@
 */
 
 import { reactive } from 'vue'
+import { lireDonneesServeur } from './api.js'
 import { DONNEES_DEMO } from './demo/donnees.js'
 
 // Nom de la boulangerie affiché dans la barre latérale. Fixe tant qu'il n'y a
@@ -27,11 +28,12 @@ export const BOULANGERIE = 'Fournil Varenne'
 // navigateur, donc visible par tous. Jamais de clé ici, seulement une adresse.
 export const API_URL = (import.meta.env.VITE_API_URL || '').trim().replace(/\/+$/, '')
 
-// Vrai quand le serveur saura fournir les vraies données (alertes, prix,
-// documents). Choix : faux tant que les routes des tickets #19 et #31
-// n'existent pas. Sans ça, régler VITE_API_URL couperait la démo et les écrans
-// resteraient vides (remarque d'Aïssatou sur la PR #43).
-const DONNEES_DU_SERVEUR = false
+// Vrai quand le serveur sait fournir les vraies données (alertes, prix,
+// documents). Faux jusqu'au branchement des écrans : sans ça, régler
+// VITE_API_URL coupait la démo et les écrans restaient vides (remarque
+// d'Aïssatou sur la PR #43). Vrai depuis que les routes existent : #19
+// (documents), #31 (alertes et décisions), #58 (prix).
+const DONNEES_DU_SERVEUR = true
 
 // Mode démo : données fictives des CMO. Actif tant que le serveur ne fournit
 // pas les données, s'il n'y a pas d'adresse d'API, ou si l'adresse de la page
@@ -145,10 +147,26 @@ export function demoRecalculerSemaine() {
   demoData.semaine.a_gagner = aGagner
 }
 
+// Chargement en cours (promesse), et rechargement demandé pendant ce temps
+let chargementEnCours = null
+let rechargementSuivant = null
+
+// Tant qu'un document est en lecture, on recharge toutes les 5 secondes.
+// Choix : le boulanger n'attend pas la lecture (il scanne le suivant, ou
+// revient à Aujourd'hui) ; le document apparaît tout seul dans « À valider »
+// dès qu'il est lu, sans bouton « Actualiser ». On s'arrête dès qu'il n'y a
+// plus de lecture en cours, pour ne pas solliciter le serveur pour rien.
+const RELECTURE_MS = 5000
+let minuteurLectures = null
+
 /**
- * Charge les données à afficher.
- * Pour l'instant, seulement le mode démo : les données fictives des CMO.
- * L'appel à notre API FastAPI arrivera avec les tickets du backend (#19, #31).
+ * Charge les données à afficher : celles de la démo, ou celles du serveur.
+ * Renvoie une promesse, qui ne lève jamais d'erreur : en cas d'échec,
+ * etat.erreur contient une phrase pour le boulanger (bandeau « Connexion
+ * impossible » avec « Réessayer »), et les dernières données restent affichées.
+ * Choix : si un chargement est déjà en cours, on ne le double pas, mais on en
+ * relance UN après lui. Ainsi, après une validation, l'écran reçoit bien les
+ * données d'après la validation, même si un autre chargement tournait.
  */
 export function charger() {
   if (MODE_DEMO) {
@@ -156,7 +174,32 @@ export function charger() {
     publierDemo()
     etat.erreur = null
     etat.acces = false
+    return Promise.resolve()
   }
+  if (chargementEnCours) {
+    rechargementSuivant = rechargementSuivant || chargementEnCours.then(() => {
+      rechargementSuivant = null
+      return charger()
+    })
+    return rechargementSuivant
+  }
+  etat.chargement = true
+  chargementEnCours = lireDonneesServeur()
+    .then((donnees) => {
+      etat.donnees = donnees
+      etat.majA = new Date()
+      etat.erreur = null
+      clearTimeout(minuteurLectures)
+      minuteurLectures = donnees.en_lecture ? setTimeout(charger, RELECTURE_MS) : null
+    })
+    .catch((erreur) => {
+      etat.erreur = erreur.message
+    })
+    .finally(() => {
+      etat.chargement = false
+      chargementEnCours = null
+    })
+  return chargementEnCours
 }
 
 /**
