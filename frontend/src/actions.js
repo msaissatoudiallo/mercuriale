@@ -171,6 +171,13 @@ export function envoyerValidation(id, reponse, reprendre = false) {
     .catch((e) => {
       // 409 : déjà validé ou refusé (autre onglet, double clic...). Ce n'est
       // pas une panne : l'écran le dit, et rien n'a été fait deux fois.
+      // 423 : un document plus ancien du même fournisseur attend (autre onglet...).
+      // L'écran affiche la phrase du serveur, qui dit lequel valider d'abord.
+      if (e instanceof ErreurApi && e.statut === 423) {
+        delete etat.validations[id]
+        charger()
+        throw e
+      }
       if (e instanceof ErreurApi && e.statut === 409) {
         etat.validations[id] = { statut: 'refusee', deja: true, expiree: false, reprendre: false }
         reafficher()
