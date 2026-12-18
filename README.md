@@ -22,10 +22,12 @@ Mercuriale surveille les prix des fournisseurs d'une boulangerie artisanale. Le 
 
 **Le problème.** Il est débordé. Pour savoir si un prix a monté, il faut retrouver l'ancienne facture, refaire le calcul au kilo, puis comparer avec les autres fournisseurs. Personne n'a le temps, donc les hausses passent sans qu'on les voie. Avec la concurrence, chaque euro compte.
 
-**La solution.** Mercuriale fait ce travail à sa place, en moins de 10 secondes par facture :
+**La solution.** Mercuriale fait ce travail à sa place, en général en quelques secondes par facture :
 - il repère la hausse dès la facture suivante ;
 - il dit si elle suit le marché ou non ;
 - il prépare le message pour négocier.
+
+**Ce que ça peut rapporter.** D'après la simulation du binôme data sur 2 ans, une petite boulangerie-pâtisserie économise environ **270 € par mois** en choisissant le bon fournisseur. En prenant le moins cher pour chaque produit, l'économie monte à environ **470 € par mois**, soit 4 à 6 % de ses achats. C'est un ordre de grandeur : les fournisseurs ne publient pas leurs prix (voir plus bas, « Le travail sur les données »).
 
 ## Ce que voit le boulanger
 
@@ -71,7 +73,7 @@ flowchart TD
 | **2. Lecture** | L'agent de lecture envoie l'image à l'IA (Gemini) avec une consigne écrite, et reçoit du JSON. Les réponses sont vérifiées et réessayées si besoin. Si l'IA est saturée, un modèle de secours prend le relais, puis de nouveaux essais suivent après 30 s et 2 min. Le fichier reste en mémoire, il n'est jamais enregistré. | `agents/agent_lecture.py`, `prompts/lecture_*.txt`, `agents/client_gemini.py`, `documents.lire_avec_relances` |
 | **3. Calculs** | Le code ramène chaque ligne au kilo ou au litre (contenance, colis, remise de pied de facture). Il marque comme « à vérifier » ce qui est douteux : confiance faible, contenance introuvable, date de plus de 4 mois ou dans le futur, photo floue. | `calculs.normaliser_document`, `calculs.normaliser_ligne` |
 | **4. Doublon** | Même fournisseur et même numéro qu'un document déjà validé ou en attente : refusé. Le message dit lequel et où le retrouver. | `calculs.trouver_doublon`, `documents.message_doublon` |
-| **5. Validation** | Le boulanger corrige et valide. Une facture plus ancienne du même fournisseur doit être validée d'abord ; sinon la hausse entre les deux ne serait pas vue. Le statut « validée » est écrit en dernier : après une coupure, on peut revalider sans rien compter deux fois. | `documents.valider_document`, `documents.plus_ancien_en_attente` |
+| **5. Validation** | Le boulanger corrige et valide. Une facture plus ancienne du même fournisseur doit être validée d'abord ; sinon la hausse entre les deux ne serait pas vue. Une date corrigée est enregistrée aussitôt, et cet ordre est recalculé. Le statut « validée » est écrit en dernier : après une coupure, on peut revalider sans rien compter deux fois. | `documents.valider_document`, `documents.plus_ancien_en_attente`, `documents.corriger_date` |
 | **6. Prix enregistrés** | Les lignes validées vont dans `lignes_facture` (prix payés) ou `lignes_devis` (prix proposés). | `documents.valider_document`, `base_donnees.py` |
 | **7. Alertes** | Pour chaque produit, le code compare le nouveau prix au précédent chez le même fournisseur, et aux devis des autres fournisseurs (30 derniers jours). Il y a alerte si la variation dépasse 3 % **et** pèse au moins 5 €/mois, ou dépasse 8 %. Il calcule aussi l'impact mensuel et l'économie possible. | `calculs.calculer_alertes`, `alertes.creer_alertes` |
 | **8. Rédaction** | Les alertes sont créées tout de suite avec des textes modèles. L'IA rédige ensuite, en arrière-plan, le texte de l'alerte et le message de négociation. Chaque chiffre de son texte est vérifié ; un texte faux est remplacé par le modèle. | `agents/agent_redaction.py`, `alertes.rediger_alertes` |
@@ -85,6 +87,7 @@ flowchart TD
 | `POST /documents/facture`, `POST /documents/devis` | Envoyer un document (réponse `202`, lecture en arrière-plan) |
 | `GET /documents`, `GET /documents/{id}` | Documents en attente, et où en est la lecture |
 | `POST /documents/{id}/type` | Confirmer l'autre type (facture ou devis), sans relire |
+| `POST /documents/{id}/date` | Corriger la date avant de valider : enregistrée tout de suite, l'ordre de validation est recalculé |
 | `POST /documents/{id}/validation` | Valider (avec les corrections) ou refuser |
 | `GET /alertes` | Alertes à décider, hausses de la semaine, dernières décisions |
 | `POST /decisions` | Enregistrer une décision |
@@ -113,6 +116,20 @@ python -m unittest discover tests
 
 ---
 
+## Le travail sur les données
+
+Le binôme data (Audrey, Jane) a préparé les données qui nourrissent la démonstration et l'argument chiffré. Tout est dans [`data/`](data/README.md) :
+
+| Travail | Résultat | Où |
+|---|---|---|
+| Sources de prix | Aucun fournisseur ne publie un historique de prix complet : 3 sur 10 ont des prix publics ponctuels | [`data/SOURCES_PRIX.md`](data/SOURCES_PRIX.md), [`data/COMPTE_RENDU_PRIX.md`](data/COMPTE_RENDU_PRIX.md) |
+| Format des données | Fournisseurs, produits, relevés de prix, indices du marché | [`data/FORMAT_DONNEES.md`](data/FORMAT_DONNEES.md), `data/schema/` |
+| Base de prix simulée sur 2 ans | Prix de janvier 2025 à décembre 2026, calés sur la vraie série INSEE de la farine, toujours marqués « simulé » | [`data/BACKTEST_PRIX_SIMULES.md`](data/BACKTEST_PRIX_SIMULES.md) |
+| Scénarios fournisseurs | Meilleur, moyen et pire fournisseur sur 2 ans : environ 270 € à 470 € d'économie par mois | [`data/SCENARIOS_FOURNISSEURS.md`](data/SCENARIOS_FOURNISSEURS.md) |
+| Factures et devis fictifs | Documents réalistes pour tester l'application et la démo | [`data/FACTURES_DEVIS_FICTIFS.md`](data/FACTURES_DEVIS_FICTIFS.md) |
+| Choix de l'IA de lecture | Benchmark de plusieurs IA sur les mêmes factures : Gemini retenu | [`docs/BENCHMARK_IA.md`](docs/BENCHMARK_IA.md) |
+| Données personnelles (RGPD) | Circuit des données, prestataires, durée de conservation | [`docs/RGPD.md`](docs/RGPD.md) |
+
 ## Lancer en local
 
 | Partie | Mode d'emploi |
@@ -126,12 +143,12 @@ python -m unittest discover tests
 ```
 backend/     Serveur FastAPI : lecture, calculs, alertes, marché, tests
 frontend/    Écrans Vue.js
-data/        Benchmark des IA de lecture
-docs/        Architecture, base de données, déploiement, benchmark IA, règles de contribution
+data/        Données : sources de prix fournisseurs, compte rendu, scénarios, backtest, factures fictives
+docs/        Architecture, base de données, déploiement, benchmark IA, RGPD, règles de contribution
 reference/   Démo d'origine des CMO et documents de test fictifs
 ```
 
-Pour aller plus loin : [architecture](docs/ARCHITECTURE.md), [base de données](docs/BASE_DE_DONNEES.md), [déploiement](docs/DEPLOIEMENT.md), [choix de l'IA](docs/BENCHMARK_IA.md), [comment contribuer](docs/CONTRIBUER.md).
+Pour aller plus loin : [architecture](docs/ARCHITECTURE.md), [base de données](docs/BASE_DE_DONNEES.md), [déploiement](docs/DEPLOIEMENT.md), [choix de l'IA](docs/BENCHMARK_IA.md), [données personnelles](docs/RGPD.md), [comment contribuer](docs/CONTRIBUER.md).
 
 ## Organisation du travail
 
@@ -167,5 +184,5 @@ Ce dépôt est la reprise en Python par l'équipe MD5 Data & IA, qui accompagne 
 | Équipe | Rôle | Membres |
 |---|---|---|
 | CMO | Chefs de projet : vision, besoins, décisions | Kevin, Corto, Evan, Faly |
-| MD5, binôme data | Données, benchmark de l'IA, tests | Audrey, Jane |
+| MD5, binôme data | Données, backtest, scénarios fournisseurs, benchmark de l'IA, RGPD, relectures | Audrey, Jane |
 | MD5, binôme produit | Application, serveur, expérience utilisateur | Melvyn, Aïssatou |
