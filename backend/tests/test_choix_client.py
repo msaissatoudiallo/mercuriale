@@ -35,10 +35,10 @@ class TestChoixClient(unittest.TestCase):
             creer_client("gemini", environnement={"GEMINI_API_KEY": CLE_EXEMPLE})
 
     def test_gemini_modele_par_defaut(self):
-        """Sans IA_MODELE, le client garde le modèle choisi au benchmark (#23)."""
+        """Sans IA_MODELE, le client garde son modèle par défaut (choisi après les essais du 17/12)."""
         client = creer_client("Gemini ", environnement={"GEMINI_API_KEY": "fausse-cle"})
         self.assertEqual(client.nom, "Gemini")
-        self.assertEqual(client.modele, "gemini-3.8-flash")
+        self.assertEqual(client.modele, "gemini-3.6-flash")
 
     def test_gemini_modele_choisi(self):
         """IA_MODELE remplace le modèle par défaut, sans toucher au code."""

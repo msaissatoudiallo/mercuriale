@@ -68,5 +68,18 @@ ORIGINES_AUTORISEES: list[str] = origines_autorisees(FRONTEND_URL)
 IA_FOURNISSEUR: str = os.getenv("IA_FOURNISSEUR", "gemini").strip().lower()
 
 # Choix : vide par défaut. Un texte vide devient None, et chaque client garde
-# alors son modèle par défaut (gemini-3.8-flash pour Gemini, choisi au #23).
+# alors son modèle par défaut (gemini-3.6-flash pour Gemini, voir client_gemini.py).
 IA_MODELE: str | None = os.getenv("IA_MODELE", "").strip() or None
+
+# Modèles de secours si le principal est saturé (#19), séparés par des virgules.
+# Choix : None si la variable est absente (le client garde ses secours par
+# défaut) ; une valeur vide (« IA_MODELES_SECOURS= ») les désactive.
+_secours = os.getenv("IA_MODELES_SECOURS")
+IA_MODELES_SECOURS: list[str] | None = (
+    None if _secours is None else [m.strip() for m in _secours.split(",") if m.strip()]
+)
+
+# Résolution de l'image envoyée à Gemini (suite du #18) : "low", "medium" ou
+# "high". Choix : vide par défaut = comportement de Google. Réglage de mesure :
+# moins de détails peut accélérer la lecture, mais un chiffre peut être mal lu.
+IA_RESOLUTION_IMAGE: str | None = os.getenv("IA_RESOLUTION_IMAGE", "").strip().lower() or None
