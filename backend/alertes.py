@@ -4,7 +4,8 @@ Trois étapes, reprises du workflow n8n des CMO (étapes 8, 9 et « App ») :
 1. creer_alertes() : après la validation d'une facture, calcule les alertes,
    fait rédiger les textes et enregistre le tout (à appeler depuis le #19) ;
 2. donnees_alertes() : prépare ce que l'écran Aujourd'hui affiche ;
-3. enregistrer_decision() : note le choix du boulanger.
+3. enregistrer_decision() : note le choix du boulanger ; annuler_decision()
+   et noter_message_envoye() complètent ce choix (#31, test du 18/12).
 
 Rien n'est jamais envoyé au fournisseur ni commandé : une décision est une note.
 """
@@ -15,6 +16,7 @@ from datetime import date, datetime, timedelta, timezone
 from agents.agent_redaction import AgentRedaction
 from base_donnees import BaseDonnees, ErreurBase
 from calculs import arrondi_js, calculer_alertes, meme_produit, nombre
+from marche import Marche
 
 journal = logging.getLogger(__name__)
 
@@ -50,6 +52,10 @@ class AlerteInconnue(Exception):
 
 class DejaDecidee(Exception):
     """Une autre décision existe, et le boulanger n'a pas demandé à changer d'avis."""
+
+
+class SansDecision(Exception):
+    """Aucune décision « Négocier » sur cette alerte : pas de message à noter comme envoyé."""
 
 
 def boulangerie_courante(base: BaseDonnees) -> dict:
@@ -157,12 +163,13 @@ def rediger_alertes(base: BaseDonnees, boulangerie: dict, document: dict, redact
 
 # ---------- 2. Préparer l'écran ----------
 
-def fiche_alerte(a: dict, fournisseurs: dict) -> dict:
-    """Une alerte de la base, dans la forme attendue par les écrans (#21)."""
+def fiche_alerte(a: dict, fournisseurs: dict, marche: Marche) -> dict:
+    """Une alerte de la base, dans la forme attendue par les écrans (#21), avec le marché INSEE (#64)."""
     hausse = (nombre(a.get("variation_pct")) or 0) > 0 and (nombre(a.get("ancien_prix")) or 0) > 0
     impact = (nombre(a.get("impact_mensuel")) or 0) if hausse else 0
     economie = nombre(a.get("economie_mensuelle")) or 0
     fournisseur = fournisseurs.get(a.get("fournisseur_id")) or {}
+    marche_france = marche.pour_produit(a.get("produit") or "")
     return {
         **{champ: a.get(champ) for champ in CHAMPS_ECRAN},
         "type_alerte": TYPE_ECRAN.get(a.get("type_alerte"), a.get("type_alerte")),
@@ -173,16 +180,18 @@ def fiche_alerte(a: dict, fournisseurs: dict) -> dict:
         "a_gagner": max(0, impact, economie),
         # Pour préremplir l'envoi du message (brief n° 23)
         "coordonnees": {cle: fournisseur.get(cle) for cle in ("contact", "email", "telephone")},
-        # La comparaison INSEE n'est pas encore branchée : les écrans cachent ce bloc s'il est vide
-        "marche_france": None,
-        "marche_au_rythme": None,
+        # Le marché INSEE (#64) : None si l'INSEE n'a pas répondu, les écrans cachent alors ce bloc
+        "marche_france": marche_france,
+        "marche_au_rythme": Marche.au_rythme(a, marche_france),
     }
 
 
 def fiche_decision(d: dict, alerte: dict) -> dict:
     """Une décision, avec son alerte d'origine, dans la forme attendue par les écrans."""
     return {"decision_id": d["id"], "alerte_id": d["alerte_id"], "produit": d["produit"],
-            "fournisseur": d["fournisseur"], "choix": d["choix"], "date": str(d["date"])[:10], "alerte": alerte}
+            "fournisseur": d["fournisseur"], "choix": d["choix"], "date": str(d["date"])[:10],
+            # Pour que l'écran ne propose pas d'envoyer deux fois le même message (test du 18/12)
+            "message_envoye_le": d.get("message_envoye_le"), "alerte": alerte}
 
 
 def dernieres_par_produit(alertes: list[dict]) -> list[dict]:
@@ -194,12 +203,14 @@ def dernieres_par_produit(alertes: list[dict]) -> list[dict]:
     return gardees
 
 
-def donnees_alertes(base: BaseDonnees, maintenant: datetime | None = None) -> dict:
+def donnees_alertes(base: BaseDonnees, maintenant: datetime | None = None, marche: Marche | None = None) -> dict:
     """Ce que l'écran Aujourd'hui affiche sur les alertes et les décisions.
 
     maintenant : l'heure actuelle, à fixer seulement dans les tests.
+    marche : le marché INSEE (#64) ; sans lui, les écrans cachent le bloc du marché.
     """
     maintenant = maintenant or datetime.now(timezone.utc)
+    marche = marche or Marche({})
     ici = f"eq.{boulangerie_courante(base)['id']}"
     alertes = base.lire("alertes", boulangerie_id=ici, order="created_at.desc", limit=LIMITE_ALERTES)
     fournisseurs = {f["id"]: f for f in base.lire("fournisseurs", boulangerie_id=ici)}
@@ -211,7 +222,7 @@ def donnees_alertes(base: BaseDonnees, maintenant: datetime | None = None) -> di
 
     decidees = {d["alerte_id"] for d in decisions}
     dernieres = dernieres_par_produit(alertes)
-    a_decider = sorted((fiche_alerte(a, fournisseurs) for a in dernieres if a["id"] not in decidees),
+    a_decider = sorted((fiche_alerte(a, fournisseurs, marche) for a in dernieres if a["id"] not in decidees),
                        key=lambda a: a["a_gagner"], reverse=True)
 
     # Les hausses des 7 derniers jours, même décidées : une hausse reste une hausse
@@ -228,7 +239,7 @@ def donnees_alertes(base: BaseDonnees, maintenant: datetime | None = None) -> di
             "produits": [a["produit"] for a in hausses],
         },
         "a_decider": a_decider,
-        "decisions": [fiche_decision(d, fiche_alerte(par_id[d["alerte_id"]], fournisseurs))
+        "decisions": [fiche_decision(d, fiche_alerte(par_id[d["alerte_id"]], fournisseurs, marche))
                       for d in decisions[:DECISIONS_AFFICHEES]],
     }
 
@@ -248,11 +259,7 @@ def enregistrer_decision(base: BaseDonnees, alerte_id: int, choix: str, changer:
     """
     if choix not in CHOIX:
         raise ValueError(f"Choix inconnu : {choix}")
-    ici = f"eq.{boulangerie_courante(base)['id']}"
-    trouvees = base.lire("alertes", id=f"eq.{alerte_id}", boulangerie_id=ici)
-    if not trouvees:
-        raise AlerteInconnue()
-    alerte = trouvees[0]
+    alerte = alerte_de_la_boulangerie(base, alerte_id)
 
     cette_alerte = f"eq.{alerte_id}"
     existantes = base.lire("decisions", alerte_id=cette_alerte)
@@ -272,6 +279,42 @@ def enregistrer_decision(base: BaseDonnees, alerte_id: int, choix: str, changer:
         return existantes[0]
     if not changer:
         raise DejaDecidee()
+    # Choix : un autre choix efface « message envoyé », qui ne concernait que « Négocier »
     return base.modifier("decisions", {"choix": choix, "date": date.today().isoformat(),
-                                       "modifie_le": datetime.now(timezone.utc).isoformat()},
+                                       "modifie_le": datetime.now(timezone.utc).isoformat(),
+                                       "message_envoye_le": None},
                          alerte_id=cette_alerte)[0]
+
+
+def alerte_de_la_boulangerie(base: BaseDonnees, alerte_id: int) -> dict:
+    """L'alerte demandée, si elle appartient à la boulangerie courante. Lève AlerteInconnue sinon."""
+    trouvees = base.lire("alertes", id=f"eq.{alerte_id}",
+                         boulangerie_id=f"eq.{boulangerie_courante(base)['id']}")
+    if not trouvees:
+        raise AlerteInconnue()
+    return trouvees[0]
+
+
+def annuler_decision(base: BaseDonnees, alerte_id: int) -> None:
+    """Annule la décision : l'alerte revient dans « À décider » (bouton « Annuler », test du 18/12).
+
+    Choix : sans effet si aucune décision n'existe (double clic sur « Annuler »).
+    """
+    alerte_de_la_boulangerie(base, alerte_id)
+    base.supprimer("decisions", alerte_id=f"eq.{alerte_id}")
+
+
+def noter_message_envoye(base: BaseDonnees, alerte_id: int) -> dict:
+    """Note que le boulanger a envoyé ou copié son message de négociation.
+
+    Mercuriale n'envoie rien : c'est le boulanger qui envoie. On garde seulement
+    la date, pour que l'écran affiche « Message copié ou envoyé le ... » au lieu de
+    proposer de l'envoyer à nouveau (test du 18/12 avec Jane).
+    Retourne la ligne de la table decisions. Lève AlerteInconnue ou SansDecision.
+    """
+    alerte_de_la_boulangerie(base, alerte_id)
+    modifiees = base.modifier("decisions", {"message_envoye_le": datetime.now(timezone.utc).isoformat()},
+                              alerte_id=f"eq.{alerte_id}", choix="eq.Négocier")
+    if not modifiees:
+        raise SansDecision()
+    return modifiees[0]

@@ -94,6 +94,74 @@ export function envoyerDecision(alerte, choix, changer) {
 }
 
 /**
+ * « Annuler » juste après une décision (test du 18/12) : la décision est
+ * effacée, et l'alerte revient dans « À décider », sans passer par
+ * « Changer d'avis ». Renvoie une promesse, rejetée en cas d'échec.
+ */
+export function annulerDecision(alerte) {
+  const fini = () => {
+    delete etat.resultats[alerte.id]
+    reafficher()
+    annoncer('Décision annulée.')
+  }
+  if (MODE_DEMO) {
+    return new Promise((resolve) => {
+      setTimeout(() => {
+        const demo = donneesDemo()
+        demo.decisions = (demo.decisions || []).filter((x) => String(x.alerte_id) !== String(alerte.id))
+        if (!(demo.a_decider || []).some((x) => String(x.id) === String(alerte.id))) {
+          demo.a_decider = [...(demo.a_decider || []), cloner(alerte)].sort((a, b) => b.a_gagner - a.a_gagner)
+        }
+        demoRecalculerSemaine()
+        publierDemo()
+        fini()
+        resolve({ ok: true })
+      }, DELAI_DEMO)
+    })
+  }
+  return appelerApi('/decisions/' + alerte.id + '/annulation', { methode: 'POST' }).then(() => {
+    fini()
+    charger()
+    return { ok: true }
+  })
+}
+
+/**
+ * Note que le boulanger a envoyé ou copié son message de négociation
+ * (test du 18/12) : au retour sur l'écran, il voit « Message copié ou envoyé le... »
+ * au lieu d'un bouton qui l'invite à l'envoyer de nouveau. Mercuriale
+ * n'envoie rien : seule la date est gardée. Une erreur n'empêche pas l'envoi
+ * (déjà fait par le téléphone) : elle est seulement écrite dans la console.
+ */
+export function noterMessageEnvoye(alerteId) {
+  const le = new Date().toISOString()
+  if (etat.resultats[alerteId]) etat.resultats[alerteId].message_envoye_le = le
+  if (MODE_DEMO) {
+    const decision = (donneesDemo().decisions || []).find((x) => String(x.alerte_id) === String(alerteId))
+    if (decision) decision.message_envoye_le = le
+    publierDemo()
+    return Promise.resolve()
+  }
+  return appelerApi('/decisions/' + alerteId + '/message-envoye', { methode: 'POST' })
+    .then(() => charger())
+    .catch((e) => console.warn('[Mercuriale] envoi du message non noté :', e.message))
+}
+
+/**
+ * Le boulanger corrige la date imprimée (remarque de Jane, PR #68) : en mode
+ * réel, elle est enregistrée tout de suite, et l'ordre de validation
+ * (« Validez d'abord... ») est recalculé au rechargement. Sans relecture.
+ * Une erreur n'empêche rien : la date part aussi avec la validation.
+ */
+export function enregistrerDate(id, date) {
+  etat.dates[id] = date
+  if (MODE_DEMO || !date) return Promise.resolve()
+  return appelerApi('/documents/' + id + '/date', { methode: 'POST', json: { date_document: date } })
+    .then(() => charger())
+    .catch((e) => console.warn('[Mercuriale] date non enregistrée, elle partira avec la validation :', e.message))
+}
+
+/**
  * Envoie la réponse du boulanger sur un document lu : « valider » (avec ses
  * corrections et la date corrigée) ou « refuser ». « reprendre » vaut vrai
  * quand il refuse pour reprendre une photo floue.
@@ -117,6 +185,13 @@ export function envoyerValidation(id, reponse, reprendre = false) {
     .catch((e) => {
       // 409 : déjà validé ou refusé (autre onglet, double clic...). Ce n'est
       // pas une panne : l'écran le dit, et rien n'a été fait deux fois.
+      // 423 : un document plus ancien du même fournisseur attend (autre onglet...).
+      // L'écran affiche la phrase du serveur, qui dit lequel valider d'abord.
+      if (e instanceof ErreurApi && e.statut === 423) {
+        delete etat.validations[id]
+        charger()
+        throw e
+      }
       if (e instanceof ErreurApi && e.statut === 409) {
         etat.validations[id] = { statut: 'refusee', deja: true, expiree: false, reprendre: false }
         reafficher()

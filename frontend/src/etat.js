@@ -72,6 +72,7 @@ export const etat = reactive({
   majA: null, // heure de la dernière mise à jour
   acces: false, // vrai s'il faut afficher l'écran d'accès
   filtre: 'tout', // filtre de l'écran Mes prix
+  ongletHistorique: 'decisions', // onglet de l'Historique : decisions, factures ou devis (#67)
   recherchePrix: '', // recherche de l'écran Mes prix
   toutVoir: false, // Mes prix : afficher tous les produits
   toutMarche: false, // Mes prix : afficher tout le marché
