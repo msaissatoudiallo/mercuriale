@@ -59,6 +59,7 @@ Arrêter le serveur : `Ctrl + C`.
 
 | Adresse | Résultat attendu |
 |---|---|
+| http://localhost:8000/prix | le dernier prix payé de chaque produit, pour l'écran Mes prix (il faut aussi la base réglée) |
 | http://localhost:8000/health | `{"status":"ok"}` |
 | http://localhost:8000/docs | la documentation automatique « Mercuriale API » |
 | http://localhost:8000/documents | les documents en attente (il faut aussi `SUPABASE_URL` et `SUPABASE_KEY`) |
