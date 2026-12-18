@@ -1,0 +1,29 @@
+{
+  "type_document": "facture",
+  "fournisseur_nom": "Transgourmet",
+  "fournisseur_slug": "transgourmet",
+  "numero_document": "TG-F-2026-10-0612",
+  "date_document": "2026-10-01",
+  "demo": true,
+  "lignes": [
+    {
+      "libelle_exact": "Crème UHT 35% Debic, carton 12x1L",
+      "produit": "Crème liquide 35%",
+      "product_id": "creme-liquide-35-standard",
+      "quantite": 1,
+      "poids_ou_volume_unitaire": 1,
+      "unite_contenance": "L",
+      "nb_unites_par_colis": 12,
+      "ht_ou_ttc_source": "HT",
+      "taux_tva": 0.055,
+      "confiance": 0.98,
+      "doute": false,
+      "motif_doute": null,
+      "prix_unitaire_ht": 90.0,
+      "montant_ht": 90.0,
+      "unite_base": "L",
+      "quantite_base": 12,
+      "prix_par_unite_base": 7.5
+    }
+  ]
+}

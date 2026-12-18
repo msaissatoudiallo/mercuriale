@@ -1,0 +1,29 @@
+{
+  "type_document": "facture",
+  "fournisseur_nom": "Moulin de la Vallée",
+  "fournisseur_slug": "moulin-de-la-vallee",
+  "numero_document": "MV-2026-11-033",
+  "date_document": "2026-11-05",
+  "demo": true,
+  "lignes": [
+    {
+      "libelle_exact": "Farine T55, sac de 25kg",
+      "produit": "Farine T55",
+      "product_id": "farine-t55-standard",
+      "quantite": 1,
+      "poids_ou_volume_unitaire": 25,
+      "unite_contenance": "kg",
+      "nb_unites_par_colis": 1,
+      "ht_ou_ttc_source": "TTC",
+      "taux_tva": 0.055,
+      "confiance": 0.96,
+      "doute": false,
+      "motif_doute": null,
+      "prix_unitaire_ht": 24.2464,
+      "montant_ht": 24.25,
+      "unite_base": "kg",
+      "quantite_base": 25,
+      "prix_par_unite_base": 0.97
+    }
+  ]
+}

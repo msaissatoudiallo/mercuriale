@@ -1,0 +1,31 @@
+{
+  "type_document": "devis",
+  "fournisseur_nom": "Ducreux",
+  "fournisseur_slug": "ducreux",
+  "numero_document": "DUC-DEV-2026-0245",
+  "date_document": "2026-11-15",
+  "demo": true,
+  "lignes": [
+    {
+      "libelle_exact": "Beurre de tourage, carton 25kg",
+      "produit": "Beurre de tourage",
+      "product_id": "beurre-tourage-standard",
+      "quantite": 1,
+      "poids_ou_volume_unitaire": 25,
+      "unite_contenance": "kg",
+      "nb_unites_par_colis": 1,
+      "ht_ou_ttc_source": "HT",
+      "taux_tva": 0.055,
+      "confiance": 0.6,
+      "doute": true,
+      "motif_doute": "prix estimé, Ducreux ne publie aucun prix (SOURCES_PRIX.md)",
+      "type_prix": "habituel",
+      "date_fin_validite": "2027-02-15",
+      "prix_unitaire_ht": 215.0,
+      "montant_ht": 215.0,
+      "unite_base": "kg",
+      "quantite_base": 25,
+      "prix_par_unite_base": 8.6
+    }
+  ]
+}
