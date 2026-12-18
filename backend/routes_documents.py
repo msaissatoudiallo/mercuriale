@@ -91,8 +91,12 @@ def traduire(erreur: Exception) -> HTTPException:
     if isinstance(erreur, documents.FichierRefuse):
         return HTTPException(400, str(erreur))
     if isinstance(erreur, documents.DocumentVide):
-        # 422 : la demande est comprise, mais il n'y a rien à enregistrer
-        return HTTPException(422, "Aucun prix n'a été lu sur ce document : refusez-le, puis renvoyez une photo plus nette.")
+        # 422 : la demande est comprise, mais il n'y a rien à enregistrer.
+        # Relecture d'Aïssatou (PR #83) : « aucune ligne » arrive aussi quand le
+        # boulanger a lui-même ignoré toutes les lignes (facture de livraison
+        # seule) : on ne dit donc pas à coup sûr que la photo est floue.
+        return HTTPException(422, "Aucun prix à enregistrer sur ce document : refusez-le, "
+                                  "ou renvoyez une photo plus nette si la lecture a échoué.")
     if isinstance(erreur, documents.PlusAncienEnAttente):
         # 423 (« verrouillé ») et pas 409 : l'écran lit 409 comme « déjà traité »
         return HTTPException(423, str(erreur))
