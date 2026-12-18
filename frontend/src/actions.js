@@ -2,17 +2,18 @@
   Actions du boulanger qui partent vers le serveur (ticket #21).
 
   Reprend la partie « Actions serveur » de la démo des CMO (mini-app/index.html,
-  lignes 3323 à 3463). Pour l'instant, seul le mode démo est branché : chaque
-  action modifie les données de démo, après un petit délai (220 ms) qui imite
-  le temps de réponse d'un serveur, comme dans la démo. Les appels à notre API
-  FastAPI arriveront avec les tickets du backend (#19 pour la validation, #31
-  pour les décisions).
+  lignes 3323 à 3463). Deux versions pour chaque action :
+    - mode démo : elle modifie les données de démo, après un petit délai
+      (220 ms) qui imite le temps de réponse d'un serveur, comme dans la démo ;
+    - mode réel (branchement des écrans) : elle appelle notre API FastAPI
+      (#19 documents, #31 décisions), puis recharge les données.
 
   Choix : regrouper les actions dans un seul fichier, pour que les écrans ne
   sachent pas s'ils parlent à la démo ou au vrai serveur.
 */
 
-import { MODE_DEMO, annoncer, cloner, demoRecalculerSemaine, donneesDemo, etat, publierDemo, reafficher, recommencerScan } from './etat.js'
+import { ErreurApi, appelerApi } from './api.js'
+import { MODE_DEMO, annoncer, charger, cloner, demoRecalculerSemaine, donneesDemo, etat, publierDemo, reafficher, recommencerScan } from './etat.js'
 import { correctionsAEnvoyer } from './outils/corrections.js'
 import { eur } from './outils/formats.js'
 
@@ -45,8 +46,11 @@ export function repondre(id, reponse, extra = null) {
       }, DELAI_DEMO)
     })
   }
-  // Pas encore d'API : on le dit clairement plutôt que de faire semblant
-  return Promise.reject(new Error("API pas encore branchée (tickets #19 et #31)"))
+  // Mode réel. « vu » sur un message : en mode réel, les seuls messages sont
+  // les lectures impossibles (voir lireDonneesServeur) ; « OK, compris » les
+  // refuse, pour qu'elles quittent la liste. Rien n'entre dans les prix.
+  const corps = reponse === 'vu' ? { reponse: 'refuser' } : { reponse, ...(extra || {}) }
+  return appelerApi('/documents/' + id + '/validation', { methode: 'POST', json: corps })
 }
 
 /**
@@ -77,7 +81,16 @@ export function envoyerDecision(alerte, choix, changer) {
       }, DELAI_DEMO)
     })
   }
-  return Promise.reject(new Error("API pas encore branchée (ticket #31)"))
+  // Mode réel : la décision est enregistrée par le serveur (#31), puis l'écran
+  // affiche « C'est noté » comme en démo, et les listes sont rechargées.
+  return appelerApi('/decisions', { methode: 'POST', json: { alerte_id: alerte.id, choix, changer: !!changer } }).then(() => {
+    etat.resultats[alerte.id] = { choix, alerte: cloner(alerte) }
+    etat.copie = false
+    reafficher()
+    annoncer('Décision enregistrée : ' + choix)
+    charger()
+    return { ok: true }
+  })
 }
 
 /**
@@ -98,8 +111,18 @@ export function envoyerValidation(id, reponse, reprendre = false) {
       etat.validations[id] = { statut: reponse === 'valider' ? 'validee' : 'refusee', deja: false, expiree: false, reprendre }
       reafficher()
       annoncer(reponse === 'valider' ? 'Lecture validée.' : 'Lecture refusée.')
+      // Mode réel : les listes et les alertes changent (nouvelle hausse...)
+      if (!MODE_DEMO) charger()
     })
     .catch((e) => {
+      // 409 : déjà validé ou refusé (autre onglet, double clic...). Ce n'est
+      // pas une panne : l'écran le dit, et rien n'a été fait deux fois.
+      if (e instanceof ErreurApi && e.statut === 409) {
+        etat.validations[id] = { statut: 'refusee', deja: true, expiree: false, reprendre: false }
+        reafficher()
+        charger()
+        return
+      }
       delete etat.validations[id]
       throw e
     })
@@ -156,7 +179,9 @@ export function basculerApercu(id) {
     }, 200)
     return
   }
-  etat.apercus[id] = { statut: 'absent', ouvert: true }
+  // Mode réel : la photo n'est gardée qu'en mémoire pendant la lecture, jamais
+  // enregistrée (choix RGPD du #19) : il n'y a donc pas d'aperçu à montrer.
+  etat.apercus[id] = { statut: 'non-garde', ouvert: true }
 }
 
 // ---------- Scanner : choix et envoi des documents ----------
@@ -264,6 +289,99 @@ function demoAjouterDocument(nomFichier, type) {
   return doc
 }
 
+// ---------- Mode réel : envoi et suivi de la lecture (#19) ----------
+
+// Toutes les combien on redemande où en est la lecture. Choix : 3 secondes,
+// assez pour voir le résultat vite (une lecture prend de 10 s à 2 min), sans
+// charger le serveur : environ 20 demandes par minute et par document.
+const SUIVI_MS = 3000
+
+// Message d'Aïssatou (relecture de la PR #57) quand le serveur ne répond pas
+// pendant le suivi : on le dit, et on continue à demander.
+const MESSAGE_RESEAU = 'Le serveur ne répond pas. Nouvel essai en cours…'
+
+/** Envoie un fichier par la route de son tunnel (facture ou devis). Renvoie { id, etat }. */
+function envoyerFichier(fichier, type) {
+  const nom = encodeURIComponent(fichier.name || 'document')
+  return appelerApi('/documents/' + type + '?nom_fichier=' + nom, { methode: 'POST', fichier })
+}
+
+/**
+ * Attend la fin de la lecture d'un document, en redemandant son état toutes
+ * les 3 secondes. Renvoie une promesse, résolue avec la fiche du document
+ * quand il n'est plus « lecture » (a_valider, type_a_confirmer, doublon, erreur).
+ *   - surReseau(message) : appelé avec MESSAGE_RESEAU quand le serveur ne
+ *     répond pas, puis avec '' quand il répond de nouveau ;
+ *   - actif() : faux si le boulanger est passé à autre chose (on arrête) ;
+ *   - garderMinuteur(m) : range le minuteur, pour pouvoir l'arrêter.
+ * Choix : un document inconnu (404) arrête le suivi avec une erreur, car
+ * redemander ne changerait rien.
+ */
+function attendreLecture(id, { surReseau = () => {}, actif = () => true, garderMinuteur = () => {} } = {}) {
+  return new Promise((resolve) => {
+    const demander = () => {
+      if (!actif()) return
+      appelerApi('/documents/' + id)
+        .then((fiche) => {
+          surReseau('')
+          if (fiche.etat === 'lecture') garderMinuteur(setTimeout(demander, SUIVI_MS))
+          else resolve(fiche)
+        })
+        .catch((erreur) => {
+          if (erreur instanceof ErreurApi && erreur.statut === 404) {
+            resolve({ id, etat: 'erreur', message: erreur.message })
+            return
+          }
+          surReseau(MESSAGE_RESEAU)
+          garderMinuteur(setTimeout(demander, SUIVI_MS))
+        })
+    }
+    garderMinuteur(setTimeout(demander, SUIVI_MS))
+  })
+}
+
+/**
+ * Traduit la fiche d'un document lu en résultat pour le Scanner (même forme
+ * qu'en démo) : valider, type-a-confirmer, et deux cas en plus du mode réel,
+ * doublon et erreur, que BlocEnvoye.vue affiche avec le message du serveur.
+ */
+function resultatLecture(fiche) {
+  if (fiche.etat === 'a_valider') return { genre: 'valider', id: fiche.id, doc: fiche }
+  if (fiche.etat === 'type_a_confirmer') return { genre: 'type-a-confirmer', typeLu: fiche.type_lu || null, id: fiche.id }
+  if (fiche.etat === 'doublon') return { genre: 'doublon', message: fiche.message }
+  return { genre: 'erreur', message: fiche.message || 'Lecture impossible. Renvoyez le document.' }
+}
+
+/** Mode réel de « Envoyer à Mercuriale » : envoi, puis suivi jusqu'au résultat. */
+function envoyerDocumentServeur(s) {
+  envoyerFichier(s.fichier, s.type)
+    .then((envoi) => {
+      s.statut = 'envoye'
+      s.suivi = { resultat: null, anime: false, minuteur: null, id: envoi.id, reseau: '' }
+      reafficher()
+      annoncer('Document envoyé.')
+      const suivi = s.suivi
+      return attendreLecture(envoi.id, {
+        surReseau: (message) => { suivi.reseau = message },
+        actif: () => etat.scan.suivi === suivi, // le boulanger n'a pas recommencé
+        garderMinuteur: (m) => { suivi.minuteur = m },
+      }).then(async (fiche) => {
+        if (etat.scan.suivi !== suivi) return
+        // « C'est lu » cherche le document dans À valider : on recharge d'abord
+        if (fiche.etat === 'a_valider') await charger()
+        suivi.resultat = resultatLecture(fiche)
+        suivi.anime = true
+        annoncer({ valider: 'Lecture terminée. À vous de valider.', 'type-a-confirmer': 'Facture ou devis ? À vous de confirmer.' }[suivi.resultat.genre] || fiche.message || 'Lecture terminée.')
+      })
+    })
+    .catch((erreur) => {
+      // L'envoi lui-même a échoué (fichier refusé, serveur injoignable) : on
+      // revient à l'aperçu, avec le message, pour pouvoir réessayer
+      s.statut = 'pret'
+      s.erreur = erreur.message
+    })
+}
+
 /**
  * « Envoyer à Mercuriale » : envoie le document choisi, puis suit sa lecture.
  * En mode démo, l'envoi prend 450 ms et la lecture 1,5 s (valeurs de la
@@ -281,8 +399,7 @@ export function envoyerDocument() {
   s.erreur = null
   annoncer('Envoi en cours…')
   if (!MODE_DEMO) {
-    s.statut = 'pret'
-    s.erreur = "L'envoi n'est pas encore branché sur notre serveur (ticket #19)."
+    envoyerDocumentServeur(s)
     return
   }
   const nom = s.fichier.name || 'document'
@@ -318,6 +435,22 @@ export function envoyerDocument() {
 export function confirmerType(type) {
   const s = etat.scan
   if (!s.suivi || !s.fichier) return
+  if (!MODE_DEMO) {
+    // Mode réel : le serveur refait les calculs avec ce type, sans relire (#19)
+    const suivi = s.suivi
+    appelerApi('/documents/' + suivi.id + '/type', { methode: 'POST', json: { type_document: type } })
+      .then(async (fiche) => {
+        s.type = type
+        await charger()
+        suivi.resultat = { genre: 'valider', id: fiche.id, doc: fiche }
+        suivi.anime = true
+        annoncer('Type confirmé : ' + type + '. À vous de valider.')
+      })
+      .catch((erreur) => {
+        suivi.reseau = erreur.message
+      })
+    return
+  }
   s.type = type
   const doc = demoAjouterDocument(s.fichier.name || 'document', type)
   s.suivi.resultat = { genre: 'valider', id: doc.id, doc }
@@ -327,6 +460,20 @@ export function confirmerType(type) {
 
 /** Même chose pour un document d'un envoi groupé. */
 export function confirmerTypeLot(item, type) {
+  if (!MODE_DEMO) {
+    appelerApi('/documents/' + item.id + '/type', { methode: 'POST', json: { type_document: type } })
+      .then(() => {
+        item.type = type
+        item.statut = 'ok'
+        item.message = null
+        annoncer('Type confirmé : ' + type + '.')
+        charger()
+      })
+      .catch((erreur) => {
+        item.message = erreur.message
+      })
+    return
+  }
   item.type = type
   demoAjouterDocument(item.fichier.name, type)
   item.statut = 'ok'
@@ -350,6 +497,7 @@ export function envoyerLot() {
       s.lotEnCours = false
       s.lotFini = true
       annoncer('Envoi groupé terminé.')
+      if (!MODE_DEMO) charger() // les documents lus arrivent dans « À valider »
       return
     }
     if (item.statut === 'ok') {
@@ -359,10 +507,36 @@ export function envoyerLot() {
     }
     item.statut = 'envoi'
     if (!MODE_DEMO) {
-      item.statut = 'erreur'
-      item.message = "L'envoi n'est pas encore branché sur notre serveur (ticket #19)."
-      i++
-      setTimeout(suivant, 0)
+      // Mode réel : envoi, puis attente de la lecture avant le document suivant.
+      // Choix : un par un, comme en démo. Plus lent qu'en parallèle, mais le
+      // boulanger voit chaque résultat dans l'ordre, et le quota gratuit de
+      // l'IA n'est pas épuisé d'un coup.
+      envoyerFichier(item.fichier, item.type)
+        .then((envoi) => {
+          item.id = envoi.id
+          return attendreLecture(envoi.id, { actif: () => etat.scan.lot === s.lot })
+        })
+        .then((fiche) => {
+          const r = resultatLecture(fiche)
+          if (r.genre === 'valider') {
+            item.statut = 'ok'
+            item.message = null
+          } else if (r.genre === 'type-a-confirmer') {
+            item.statut = 'type'
+            item.message = r.typeLu ? 'Ressemble à ' + (r.typeLu === 'devis' ? 'un devis' : 'une facture') + '. Confirmez :' : 'Facture ou devis ? Confirmez :'
+          } else {
+            item.statut = 'erreur'
+            item.message = r.message
+          }
+        })
+        .catch((erreur) => {
+          item.statut = 'erreur'
+          item.message = erreur.message
+        })
+        .finally(() => {
+          i++
+          suivant()
+        })
       return
     }
     setTimeout(() => {

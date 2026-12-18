@@ -47,7 +47,13 @@ Puis lancer le serveur (voir `backend/README.md`) et relancer `npm run dev`. Le 
 | point orange, « Connexion au serveur… » ou « Réveil du serveur… » | appel en cours (en ligne, Render met jusqu'à une minute à réveiller un serveur en veille) |
 | point rouge, « Serveur injoignable » et un bouton « Réessayer » | le serveur ne répond pas : il est arrêté, l'adresse est fausse, ou l'adresse des écrans manque dans `FRONTEND_URL` côté serveur |
 
-Les écrans gardent les données de démonstration tant que les routes du serveur (#19, #31) n'existent pas : régler `VITE_API_URL` ne coupe pas la démo.
+Avec `VITE_API_URL` réglée, les écrans lisent les **vraies données** du serveur : `/alertes` et `/decisions` (#31), `/documents` (#19), `/prix` (#58, facultatif : Mes prix reste vide sans lui). Tous les appels passent par `src/api.js`.
+
+Les données de démonstration restent disponibles :
+- sans `VITE_API_URL` (rien n'est appelé) ;
+- ou en ajoutant `?demo=1` à l'adresse (par exemple http://localhost:5173/?demo=1), même avec un serveur.
+
+Parcours d'un document en mode réel : le Scanner envoie le fichier tel quel, puis redemande son état toutes les 3 secondes. Le boulanger n'a pas à attendre : le document arrive tout seul dans « À valider » (Aujourd'hui se recharge toutes les 5 secondes tant qu'une lecture est en cours). Si le serveur ne répond pas pendant le suivi : « Le serveur ne répond pas. Nouvel essai en cours… ». La photo n'est pas gardée après la lecture : « Voir le document » le dit.
 
 `VITE_API_URL` n'est pas un secret, mais elle est visible par tous dans le navigateur : ne jamais mettre de clé dans une variable `VITE_`.
 
