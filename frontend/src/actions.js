@@ -254,9 +254,12 @@ export function basculerApercu(id) {
     }, 200)
     return
   }
-  // Mode réel : la photo n'est gardée qu'en mémoire pendant la lecture, jamais
-  // enregistrée (choix RGPD du #19) : il n'y a donc pas d'aperçu à montrer.
-  etat.apercus[id] = { statut: 'non-garde', ouvert: true }
+  // Mode réel : le serveur ne garde pas la photo (choix RGPD du #19). Elle est
+  // montrée seulement si elle a été envoyée depuis ce navigateur (#73).
+  const fichier = fichiersEnvoyes.get(String(id))
+  etat.apercus[id] = fichier
+    ? { statut: 'ok', ouvert: true, url: URL.createObjectURL(fichier), pdf: fichier.type === 'application/pdf' }
+    : { statut: 'non-garde', ouvert: true }
 }
 
 // ---------- Scanner : choix et envoi des documents ----------
@@ -375,10 +378,27 @@ const SUIVI_MS = 3000
 // pendant le suivi : on le dit, et on continue à demander.
 const MESSAGE_RESEAU = 'Le serveur ne répond pas. Nouvel essai en cours…'
 
+/**
+ * Les fichiers envoyés depuis ce navigateur, par identifiant de document (#73).
+ * Le serveur ne garde pas les photos (RGPD, #19) : seule la personne qui vient
+ * d'envoyer le document peut le revoir, tant que la page n'est pas rechargée.
+ * Choix : on garde le fichier lui-même (pas une adresse), pour créer une
+ * adresse neuve à chaque ouverture ; libererApercus() peut ainsi la libérer.
+ */
+const fichiersEnvoyes = new Map()
+
+/** Vrai si la photo ou le PDF du document peut être montré sur cet appareil (#73). */
+export function apercuDisponible(id) {
+  return MODE_DEMO || fichiersEnvoyes.has(String(id))
+}
+
 /** Envoie un fichier par la route de son tunnel (facture ou devis). Renvoie { id, etat }. */
 function envoyerFichier(fichier, type) {
   const nom = encodeURIComponent(fichier.name || 'document')
-  return appelerApi('/documents/' + type + '?nom_fichier=' + nom, { methode: 'POST', fichier })
+  return appelerApi('/documents/' + type + '?nom_fichier=' + nom, { methode: 'POST', fichier }).then((envoi) => {
+    fichiersEnvoyes.set(String(envoi.id), fichier)
+    return envoi
+  })
 }
 
 /**
