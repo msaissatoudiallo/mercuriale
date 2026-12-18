@@ -12,7 +12,8 @@ from fastapi.testclient import TestClient
 
 from main import app
 from prix import donnees_prix, prix_par_produit
-from routes_alertes import base_ou_503
+from marche import Marche
+from routes_alertes import base_ou_503, marche_du_jour
 # « tests.test_... » : marche avec unittest et avec pytest (remarque de Jane sur la PR #59)
 from tests.test_alertes import AILLEURS, fausse_base, ligne
 
@@ -103,6 +104,8 @@ class TestRoutePrix(unittest.TestCase):
         """GET /prix répond avec les clés que l'écran Mes prix utilise."""
         _, base = fausse_base()
         app.dependency_overrides[base_ou_503] = lambda: base
+        # Jamais internet dans les tests : le marché INSEE est vide ici (testé dans test_marche.py)
+        app.dependency_overrides[marche_du_jour] = lambda: Marche({})
         self.addCleanup(app.dependency_overrides.clear)
         reponse = TestClient(app).get("/prix")
         self.assertEqual(reponse.status_code, 200)
@@ -114,13 +117,14 @@ class TestRoutePrix(unittest.TestCase):
         """Les prix d'une autre boulangerie n'apparaissent jamais."""
         chez_les_autres = {**beurre(5.00, "2026-11-19"), "boulangerie_id": AILLEURS}
         _, base = fausse_base(lignes_facture=[chez_les_autres], lignes_devis=[])
-        self.assertEqual(donnees_prix(base, AUJOURD_HUI), {"prix": []})
+        self.assertEqual(donnees_prix(base, AUJOURD_HUI), {"prix": [], "marche": None})
 
     def test_base_en_panne(self):
         """Base injoignable : une erreur 503 claire."""
         supabase, base = fausse_base()
         supabase.en_panne = True
         app.dependency_overrides[base_ou_503] = lambda: base
+        app.dependency_overrides[marche_du_jour] = lambda: Marche({})
         self.addCleanup(app.dependency_overrides.clear)
         self.assertEqual(TestClient(app).get("/prix").status_code, 503)
 
