@@ -148,6 +148,20 @@ export function noterMessageEnvoye(alerteId) {
 }
 
 /**
+ * Le boulanger corrige la date imprimée (remarque de Jane, PR #68) : en mode
+ * réel, elle est enregistrée tout de suite, et l'ordre de validation
+ * (« Validez d'abord... ») est recalculé au rechargement. Sans relecture.
+ * Une erreur n'empêche rien : la date part aussi avec la validation.
+ */
+export function enregistrerDate(id, date) {
+  etat.dates[id] = date
+  if (MODE_DEMO || !date) return Promise.resolve()
+  return appelerApi('/documents/' + id + '/date', { methode: 'POST', json: { date_document: date } })
+    .then(() => charger())
+    .catch((e) => console.warn('[Mercuriale] date non enregistrée, elle partira avec la validation :', e.message))
+}
+
+/**
  * Envoie la réponse du boulanger sur un document lu : « valider » (avec ses
  * corrections et la date corrigée) ou « refuser ». « reprendre » vaut vrai
  * quand il refuse pour reprendre une photo floue.
@@ -171,6 +185,13 @@ export function envoyerValidation(id, reponse, reprendre = false) {
     .catch((e) => {
       // 409 : déjà validé ou refusé (autre onglet, double clic...). Ce n'est
       // pas une panne : l'écran le dit, et rien n'a été fait deux fois.
+      // 423 : un document plus ancien du même fournisseur attend (autre onglet...).
+      // L'écran affiche la phrase du serveur, qui dit lequel valider d'abord.
+      if (e instanceof ErreurApi && e.statut === 423) {
+        delete etat.validations[id]
+        charger()
+        throw e
+      }
       if (e instanceof ErreurApi && e.statut === 409) {
         etat.validations[id] = { statut: 'refusee', deja: true, expiree: false, reprendre: false }
         reafficher()
