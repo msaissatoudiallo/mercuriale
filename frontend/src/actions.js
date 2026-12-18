@@ -50,7 +50,10 @@ export function repondre(id, reponse, extra = null) {
   // les lectures impossibles (voir lireDonneesServeur) ; « OK, compris » les
   // refuse, pour qu'elles quittent la liste. Rien n'entre dans les prix.
   const corps = reponse === 'vu' ? { reponse: 'refuser' } : { reponse, ...(extra || {}) }
-  return appelerApi('/documents/' + id + '/validation', { methode: 'POST', json: corps })
+  return appelerApi('/documents/' + id + '/validation', { methode: 'POST', json: corps }).then((r) => {
+    fichiersEnvoyes.delete(String(id)) // validé ou refusé : la photo n'est plus utile (relecture d'Audrey, #74)
+    return r
+  })
 }
 
 /**
@@ -236,27 +239,29 @@ function demoCreerApercuUrl(v) {
 
 /**
  * Bouton « Voir le document envoyé » : ouvre ou ferme l'aperçu. Au premier
- * clic, l'aperçu est chargé (statut « charge », puis « ok » ou « erreur »).
- * Repris de basculerApercu() de la démo ; l'appel au vrai serveur arrivera
- * avec le ticket #19.
+ * clic, l'aperçu est préparé (statut « charge » en démo, puis « ok »).
+ * Repris de basculerApercu() de la démo.
  */
 export function basculerApercu(id) {
   const a = etat.apercus[id]
-  if (a && a.statut !== 'erreur') {
+  if (a) {
     a.ouvert = !a.ouvert
     return
   }
-  etat.apercus[id] = { statut: 'charge', ouvert: true }
   if (MODE_DEMO) {
+    etat.apercus[id] = { statut: 'charge', ouvert: true }
     const v = etat.donnees && (etat.donnees.a_valider || []).find((x) => String(x.id) === String(id))
     setTimeout(() => {
       etat.apercus[id] = { statut: 'ok', ouvert: true, url: demoCreerApercuUrl(v), pdf: false }
     }, 200)
     return
   }
-  // Mode réel : la photo n'est gardée qu'en mémoire pendant la lecture, jamais
-  // enregistrée (choix RGPD du #19) : il n'y a donc pas d'aperçu à montrer.
-  etat.apercus[id] = { statut: 'non-garde', ouvert: true }
+  // Mode réel : le serveur ne garde pas la photo (choix RGPD du #19). Elle est
+  // montrée seulement si elle a été envoyée depuis ce navigateur (#73) ; sinon
+  // le bouton n'est pas affiché (apercuDisponible).
+  const fichier = fichiersEnvoyes.get(String(id))
+  if (!fichier) return
+  etat.apercus[id] = { statut: 'ok', ouvert: true, url: URL.createObjectURL(fichier), pdf: fichier.type === 'application/pdf' }
 }
 
 // ---------- Scanner : choix et envoi des documents ----------
@@ -375,10 +380,33 @@ const SUIVI_MS = 3000
 // pendant le suivi : on le dit, et on continue à demander.
 const MESSAGE_RESEAU = 'Le serveur ne répond pas. Nouvel essai en cours…'
 
+/**
+ * Les fichiers envoyés depuis ce navigateur, par identifiant de document (#73).
+ * Le serveur ne garde pas les photos (RGPD, #19) : seule la personne qui vient
+ * d'envoyer le document peut le revoir, tant que la page n'est pas rechargée.
+ * Choix : on garde le fichier lui-même (pas une adresse) ; chaque ouverture crée
+ * une adresse, que libererApercus() (etat.js) libère en quittant Valider.
+ * Relecture d'Audrey (#74) : pour ne pas remplir la mémoire du téléphone, un
+ * fichier est oublié dès que son document est validé ou refusé (repondre), et
+ * on n'en garde jamais plus de FICHIERS_MAX (les plus anciens partent).
+ */
+const fichiersEnvoyes = new Map()
+const FICHIERS_MAX = 20
+
+/** Vrai si la photo ou le PDF du document peut être montré sur cet appareil (#73). */
+export function apercuDisponible(id) {
+  return MODE_DEMO || fichiersEnvoyes.has(String(id))
+}
+
 /** Envoie un fichier par la route de son tunnel (facture ou devis). Renvoie { id, etat }. */
 function envoyerFichier(fichier, type) {
   const nom = encodeURIComponent(fichier.name || 'document')
-  return appelerApi('/documents/' + type + '?nom_fichier=' + nom, { methode: 'POST', fichier })
+  return appelerApi('/documents/' + type + '?nom_fichier=' + nom, { methode: 'POST', fichier }).then((envoi) => {
+    fichiersEnvoyes.set(String(envoi.id), fichier)
+    // Une Map garde l'ordre d'arrivée : la première clé est la plus ancienne
+    if (fichiersEnvoyes.size > FICHIERS_MAX) fichiersEnvoyes.delete(fichiersEnvoyes.keys().next().value)
+    return envoi
+  })
 }
 
 /**
