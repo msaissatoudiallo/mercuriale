@@ -1,0 +1,58 @@
+"""Routes des alertes et des décisions (ticket #31).
+
+- GET  /alertes   : ce que l'écran Aujourd'hui affiche ;
+- POST /decisions : le choix du boulanger sur une alerte.
+
+Choix : ce fichier traduit seulement les demandes et les erreurs du web. Les
+règles sont dans alertes.py, pour pouvoir les tester sans serveur.
+"""
+
+from typing import Literal
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+
+from alertes import AlerteInconnue, DejaDecidee, donnees_alertes, enregistrer_decision
+from base_donnees import BaseDonnees, ErreurBase, obtenir_base
+
+router = APIRouter(tags=["Alertes et décisions"])
+
+
+def base_ou_503() -> BaseDonnees:
+    """La base, ou l'erreur 503 (« service indisponible ») si elle n'est pas réglée."""
+    try:
+        return obtenir_base()
+    except ErreurBase as erreur:
+        raise HTTPException(503, str(erreur)) from erreur
+
+
+class DemandeDecision(BaseModel):
+    """Ce que l'écran envoie. FastAPI refuse tout seul un choix inconnu (erreur 422)."""
+
+    alerte_id: int = Field(gt=0)
+    choix: Literal["Négocier", "Changer de fournisseur", "Garder"]
+    # Vrai seulement depuis le bouton « Changer d'avis »
+    changer: bool = False
+
+
+@router.get("/alertes")
+def lire_alertes(base: BaseDonnees = Depends(base_ou_503)) -> dict:
+    """Les alertes à décider, les hausses de la semaine et les dernières décisions."""
+    try:
+        return donnees_alertes(base)
+    except ErreurBase as erreur:
+        raise HTTPException(503, str(erreur)) from erreur
+
+
+@router.post("/decisions")
+def decider(demande: DemandeDecision, base: BaseDonnees = Depends(base_ou_503)) -> dict:
+    """Enregistre le choix du boulanger. Rien n'est envoyé au fournisseur."""
+    try:
+        d = enregistrer_decision(base, demande.alerte_id, demande.choix, demande.changer)
+    except AlerteInconnue as erreur:
+        raise HTTPException(404, "Cette alerte n'existe pas.") from erreur
+    except DejaDecidee as erreur:
+        raise HTTPException(409, "Vous avez déjà décidé pour cette alerte. Utilisez « Changer d'avis ».") from erreur
+    except ErreurBase as erreur:
+        raise HTTPException(503, str(erreur)) from erreur
+    return {"decision_id": d["id"], "alerte_id": d["alerte_id"], "choix": d["choix"], "date": str(d["date"])[:10]}

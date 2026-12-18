@@ -4,10 +4,11 @@ Règle du projet : aucune clé ni aucun mot de passe dans le code. Les valeurs
 sensibles vivent dans le fichier .env (ignoré par git) ; le modèle sans vraie
 valeur est .env.example, à la racine du dépôt.
 
-Ce module est volontairement minimal : il ne lit que l'adresse du front
-(ticket #6), et la transforme en liste d'adresses autorisées pour le CORS
-(ticket #8). Les clés (IA, Supabase) seront ajoutées avec les tickets qui en
-ont besoin.
+Ce module est volontairement minimal : il lit l'adresse du front (ticket #6),
+la transforme en liste d'adresses autorisées pour le CORS (ticket #8), et
+lit le choix de l'IA de lecture (ticket #18). Les clés d'IA ne sont pas
+gardées ici : agents/choix_client.py lit seulement celle du fournisseur
+choisi, au moment où il en a besoin.
 """
 
 import os
@@ -56,3 +57,29 @@ def origines_autorisees(valeur: str) -> list[str]:
 
 # La liste prête à l'emploi, calculée une seule fois au démarrage du serveur.
 ORIGINES_AUTORISEES: list[str] = origines_autorisees(FRONTEND_URL)
+
+
+# IA de lecture des documents (ticket #18).
+# Choix : le fournisseur et le modèle se règlent dans le .env (ou dans les
+# variables de Render), jamais dans le code. On peut ainsi changer de modèle
+# (ex. quand Google en retire un) sans toucher au code.
+# Valeur par défaut "gemini" : c'est le choix du benchmark (#23, docs/BENCHMARK_IA.md).
+# .strip().lower() : « Gemini » ou « gemini  » marchent aussi (faute de frappe fréquente).
+IA_FOURNISSEUR: str = os.getenv("IA_FOURNISSEUR", "gemini").strip().lower()
+
+# Choix : vide par défaut. Un texte vide devient None, et chaque client garde
+# alors son modèle par défaut (gemini-3.6-flash pour Gemini, voir client_gemini.py).
+IA_MODELE: str | None = os.getenv("IA_MODELE", "").strip() or None
+
+# Modèles de secours si le principal est saturé (#19), séparés par des virgules.
+# Choix : None si la variable est absente (le client garde ses secours par
+# défaut) ; une valeur vide (« IA_MODELES_SECOURS= ») les désactive.
+_secours = os.getenv("IA_MODELES_SECOURS")
+IA_MODELES_SECOURS: list[str] | None = (
+    None if _secours is None else [m.strip() for m in _secours.split(",") if m.strip()]
+)
+
+# Résolution de l'image envoyée à Gemini (suite du #18) : "low", "medium" ou
+# "high". Choix : vide par défaut = comportement de Google. Réglage de mesure :
+# moins de détails peut accélérer la lecture, mais un chiffre peut être mal lu.
+IA_RESOLUTION_IMAGE: str | None = os.getenv("IA_RESOLUTION_IMAGE", "").strip().lower() or None
