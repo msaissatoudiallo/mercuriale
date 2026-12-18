@@ -16,7 +16,6 @@ flowchart LR
 
     subgraph SUPA["Supabase · Paris (Europe)"]
         DB[("Base de données<br/>prix, alertes, décisions")]
-        ST[("Stockage privé<br/>photos et PDF,<br/>effacés après validation")]
     end
 
     IA["IA de lecture<br/>Gemini (Google)"]
@@ -24,15 +23,14 @@ flowchart LR
     FO(["Fournisseurs"])
 
     B -->|"1 · envoie une facture ou un devis"| F
-    F -->|"2 · transmet le document"| API
-    API -->|"3 · range le fichier"| ST
-    API -->|"4 · demande la lecture"| IA
-    IA -->|"5 · lignes lues (JSON)"| API
-    API -->|"6 · lignes à vérifier"| F
-    F -->|"7 · le boulanger corrige et valide"| API
-    API -->|"8 · enregistre les prix validés"| DB
+    F -->|"2 · transmet le document, gardé en mémoire le temps de la lecture"| API
+    API -->|"3 · demande la lecture"| IA
+    IA -->|"4 · lignes lues (JSON)"| API
+    API -->|"5 · lignes à vérifier"| F
+    F -->|"6 · le boulanger corrige et valide"| API
+    API -->|"7 · enregistre les prix validés"| DB
     INSEE -->|"chaque jour"| API
-    API -->|"9 · alerte et brouillon de message"| F
+    API -->|"8 · alerte et brouillon de message"| F
     B -.->|"envoie lui-même le message"| FO
 ```
 
@@ -40,8 +38,8 @@ flowchart LR
 
 | Règle | Où elle se voit |
 |---|---|
-| **1. L'IA lit, le code calcule.** | L'IA ne fait que les étapes 4 et 5 : lire le document et renvoyer les lignes. Les prix au kilo, les hausses et les comparaisons sont calculés par le serveur (`backend/calculs.py`). Quand l'IA rédige une alerte, le code vérifie chaque chiffre. |
-| **2. Le boulanger valide.** | Étape 7 : aucun prix n'est enregistré (étape 8) tant que le boulanger n'a pas validé. Avant, les lignes lues par l'IA attendent dans le document, au statut « en attente ». |
+| **1. L'IA lit, le code calcule.** | L'IA ne fait que les étapes 3 et 4 : lire le document et renvoyer les lignes. Les prix au kilo, les hausses et les comparaisons sont calculés par le serveur (`backend/calculs.py`). Quand l'IA rédige une alerte, le code vérifie chaque chiffre. |
+| **2. Le boulanger valide.** | Étape 6 : aucun prix n'est enregistré (étape 7) tant que le boulanger n'a pas validé. Avant, les lignes lues par l'IA attendent dans le document, au statut « en attente ». |
 | **3. Rien n'est envoyé aux fournisseurs.** | Aucune flèche ne va de Mercuriale vers les fournisseurs. Le message de négociation est un brouillon : c'est le boulanger qui l'envoie (flèche en pointillés). |
 
 ## Qui parle à qui
@@ -51,7 +49,6 @@ flowchart LR
 | **Écrans** (Vue.js) | ce que voit le boulanger : Scanner, Valider, Décision, Mes prix | uniquement le serveur, **jamais la base** |
 | **Serveur** (FastAPI, Python) | reçoit les documents, appelle l'IA, fait tous les calculs, prépare les alertes | les écrans, la base, l'IA, l'INSEE |
 | **Base** (Supabase, PostgreSQL) | garde les prix validés, les alertes et les décisions de chaque boulangerie | uniquement le serveur. Elle est fermée à tout autre accès |
-| **Stockage privé** (Supabase) | garde la photo ou le PDF le temps de la lecture | uniquement le serveur. Le fichier est effacé après validation |
 | **IA de lecture** | transforme une photo de facture en lignes (produit, quantité, prix) | répond au serveur, ne voit rien d'autre |
 | **INSEE** | donne la tendance du prix de la farine et des matières premières | données publiques, lues par le serveur |
 
@@ -63,7 +60,7 @@ Elles ne sont ni dans le code, ni dans le navigateur.
 | Service | Offre | Coût | Limite à connaître |
 |---|---|---|---|
 | Render (écrans et serveur) | gratuite | 0 € | le serveur s'endort après 15 minutes sans visite : le premier chargement prend environ 50 secondes |
-| Supabase (base et stockage) | gratuite | 0 € | taille limitée ; un projet inactif trop longtemps est mis en pause |
+| Supabase (base de données) | gratuite | 0 € | taille limitée ; un projet inactif trop longtemps est mis en pause |
 | IA de lecture : Gemini (choix au #23) | gratuite | 0 € | nombre d'appels limité par jour. Gemini gratuit n'est pas autorisé pour des utilisateurs européens (voir le document RGPD, #24) |
 | INSEE | publique | 0 € | données mensuelles, publiées le mois suivant (le 17/12/2026, la dernière valeur de l'indice farine était celle de novembre) |
 
