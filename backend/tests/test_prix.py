@@ -13,7 +13,8 @@ from fastapi.testclient import TestClient
 from main import app
 from prix import donnees_prix, prix_par_produit
 from routes_alertes import base_ou_503
-from test_alertes import AILLEURS, fausse_base, ligne
+# « tests.test_... » : marche avec unittest et avec pytest (remarque de Jane sur la PR #59)
+from tests.test_alertes import AILLEURS, fausse_base, ligne
 
 AUJOURD_HUI = date(2026, 11, 20)
 LEDUC, BOCAGE = {"fournisseur": "Grossiste Leduc"}, {"fournisseur": "Crèmerie du Bocage"}
@@ -63,8 +64,8 @@ class TestPrixParProduit(unittest.TestCase):
         """Trop vieux, expiré, en promo, plus cher, ou chez le même fournisseur : pas proposé."""
         achats = [beurre(9.30, "2026-11-14")]
         for nom, devis in {
-            "trop vieux": beurre(8.35, "2026-10-01", 2),
-            "expiré": beurre(8.35, "2026-11-10", 2, date_fin_validite="2026-11-15"),
+            "plus de 30 jours, sans date de fin": beurre(8.35, "2026-10-01", 2),
+            "date de fin passée": beurre(8.35, "2026-11-10", 2, date_fin_validite="2026-11-15"),
             "promo": beurre(8.35, "2026-11-10", 2, type_prix="promo"),
             "plus cher": beurre(9.50, "2026-11-10", 2),
             "même prix affiché": beurre(9.299, "2026-11-10", 2),
@@ -72,6 +73,16 @@ class TestPrixParProduit(unittest.TestCase):
         }.items():
             with self.subTest(nom):
                 self.assertIsNone(self.fiche(achats, [devis])["moins_cher"])
+
+    def test_catalogue_encore_valable(self):
+        """Un catalogue de plus de 30 jours compte tant que sa date de fin n'est pas passée."""
+        catalogue = beurre(8.35, "2026-10-01", 2, date_fin_validite="2026-12-31")
+        self.assertEqual(self.fiche([beurre(9.30, "2026-11-14")], [catalogue])["moins_cher"]["prix"], 8.35)
+
+    def test_fournisseur_inconnu(self):
+        """Un fournisseur supprimé de la base : l'écran affiche quand même un nom."""
+        fiche = self.fiche([{**beurre(9.30, "2026-11-14"), "fournisseur": None}])
+        self.assertEqual(fiche["fournisseur"], "Fournisseur inconnu")
 
     def test_lignes_inutilisables(self):
         """Sans prix au kilo ou sans date : la ligne est ignorée, sans planter."""
