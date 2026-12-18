@@ -165,9 +165,9 @@ données qu'elles hébergent. Un serveur à Francfort ne supprime donc pas ce ri
 **Mercuriale n'est pas un archivage comptable.** Le Code de commerce (article L123-22)
 oblige le boulanger à conserver ses factures **dix ans**. Cette obligation pèse sur lui,
 pas sur Mercuriale : comme le fichier n'est jamais enregistré, le boulanger doit
-garder l'original. L'application le dit déjà dans l'écran Valider et l'Historique
-(« Mercuriale ne garde pas vos photos ») ; un rappel explicite de l'obligation de
-10 ans reste à ajouter.
+garder l'original. L'application le dit : l'écran Valider rappelle que « Mercuriale ne
+garde pas vos photos après la lecture », et l'Historique affiche « Mercuriale garde les
+prix, pas les factures : conservez vos originaux 10 ans (obligation légale) » (#79).
 
 ## 6. La sécurité
 
@@ -236,9 +236,11 @@ Deux obligations s'appliquent quand même :
 
 - **la transparence** (article 50, applicable depuis le 2 août 2026) : l'application dit
   clairement que la lecture des documents et la rédaction des messages sont faites par
-  une IA. Le brouillon de message de négociation est un texte généré par une IA : on le
-  marque « Brouillon rédigé par une IA », par prudence, même si l'application de
-  l'article 50 à ce cas n'est pas tranchée ;
+  une IA (#79). L'écran Valider commence par « Lu par une IA : … ». Le brouillon de
+  message de négociation est marqué « Brouillon rédigé automatiquement (IA) : les
+  chiffres sont vérifiés par Mercuriale. Relisez-le avant d'envoyer. »
+  (« automatiquement », car un texte modèle remplace l'IA quand elle est saturée), par
+  prudence, même si l'application de l'article 50 à ce cas n'est pas tranchée ;
 - **la maîtrise de l'IA** par l'équipe qui la met en œuvre.
 
 Les garanties prévues :
@@ -255,8 +257,8 @@ Les garanties prévues :
 | Écrire dans le rendu que la démo utilise Gemini gratuit, non conforme pour l'Europe, avec des documents fictifs | CMO | vendredi |
 | Choisir l'offre payante (Gemini ou Mistral) et mesurer la lecture de Mistral | CMO, avec l'équipe | avant la mise en service réelle |
 | Si Mistral : désactiver l'entraînement et utiliser le point d'accès européen | Melvyn | à la configuration |
-| Afficher dans l'application que la lecture est faite par une IA, et marquer le brouillon de négociation « rédigé par une IA » (AI Act, article 50) | Aïssatou (écrans) | PR du 18/12 |
-| Rappeler au boulanger de garder ses factures originales (obligation de 10 ans, L123-22) | Aïssatou (écrans) | PR du 18/12 |
+| Afficher dans l'application que la lecture est faite par une IA, et marquer le brouillon de négociation « rédigé automatiquement (IA) » (AI Act, article 50) | Aïssatou (écrans) | fait le 18/12 (#79) |
+| Rappeler au boulanger de garder ses factures originales (obligation de 10 ans, L123-22) | Aïssatou (écrans) | fait le 18/12 (#79) |
 | Ajouter des comptes : connexion par boulangerie, et vérification de chaque appel au serveur | équipe technique | avant la mise en service réelle |
 | Fixer une durée maximale pour les documents en attente ou refusés, puis les effacer | serveur | avant la mise en service réelle |
 | Créer la société qui porte Mercuriale : c'est elle qui signe les DPA avec les boulangers et les prestataires | CMO | avant la mise en service réelle |
