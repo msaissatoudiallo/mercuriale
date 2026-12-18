@@ -22,8 +22,9 @@ technique. Ce document décrit des choix techniques. Il ne remplace pas l'avis d
 - **La photo ou le PDF n'est jamais enregistré** : il reste en mémoire le temps de la
   lecture, puis disparaît. Seules les lignes lues et les prix validés sont gardés.
   La photo peut être revue sur l'écran **Valider**, mais seulement dans le navigateur
-  de la personne qui vient de l'envoyer, tant que la page reste ouverte : rien n'est
-  envoyé ni gardé côté serveur pour cela (#74).
+  de la personne qui vient de l'envoyer, tant que la page reste ouverte et jusqu'à la
+  validation ou au refus (20 photos au plus) : rien n'est envoyé ni gardé côté serveur
+  pour cela (#74).
 - **Pas encore de connexion** : la démo n'a qu'une boulangerie, sans compte ni mot de
   passe. C'est acceptable avec des données fictives, pas pour de vrais clients
   (section 6).
@@ -64,8 +65,9 @@ flowchart LR
    l'écrit ni sur le disque, ni dans la base. Après la lecture, ou si le serveur
    redémarre, le fichier disparaît. Pour comparer avec ce qui a été lu, l'écran
    **Valider** montre la photo à partir de la copie restée dans le navigateur de la
-   personne qui vient de l'envoyer, tant que la page reste ouverte (#74). Sur un autre
-   appareil ou après un rechargement, il n'y a plus de photo : l'écran invite à
+   personne qui vient de l'envoyer, tant que la page reste ouverte et jusqu'à la
+   validation ou au refus ; le navigateur garde au plus les 20 dernières (#74). Sur un
+   autre appareil ou après un rechargement, il n'y a plus de photo : l'écran invite à
    comparer avec la facture papier.
 3. Le serveur envoie le document à **Gemini**, qui renvoie les lignes lues. C'est la
    seule étape où le document sort de l'infrastructure européenne : il est traité aux
@@ -153,7 +155,7 @@ données qu'elles hébergent. Un serveur à Francfort ne supprime donc pas ce ri
 
 | Donnée | Durée proposée |
 |---|---|
-| Photo ou PDF envoyé | **jamais enregistré** : en mémoire le temps de la lecture seulement. L'aperçu de l'écran Valider reste dans le navigateur de la personne qui l'a envoyé, tant que la page est ouverte |
+| Photo ou PDF envoyé | **jamais enregistré** : en mémoire le temps de la lecture seulement. L'aperçu de l'écran Valider reste dans le navigateur de la personne qui l'a envoyé, tant que la page est ouverte et jusqu'à la validation ou au refus (20 photos au plus) |
 | Lignes lues avant validation | jusqu'à la validation ou au refus. **À ajouter** : une durée maximale (par exemple 7 jours), car aujourd'hui un document en attente n'expire pas |
 | Lignes lues d'un document refusé (ou doublon) | gardées dans le document refusé. **À ajouter** : les effacer après quelques jours |
 | Prix validés, alertes et décisions | tant que la boulangerie est cliente, **effacés à la fermeture du compte** |
@@ -253,8 +255,8 @@ Les garanties prévues :
 | Écrire dans le rendu que la démo utilise Gemini gratuit, non conforme pour l'Europe, avec des documents fictifs | CMO | vendredi |
 | Choisir l'offre payante (Gemini ou Mistral) et mesurer la lecture de Mistral | CMO, avec l'équipe | avant la mise en service réelle |
 | Si Mistral : désactiver l'entraînement et utiliser le point d'accès européen | Melvyn | à la configuration |
-| Afficher dans l'application que la lecture est faite par une IA, et marquer le brouillon de négociation « rédigé par une IA » (AI Act, article 50) | Melvyn (écrans) | en cours le 18/12 |
-| Rappeler au boulanger de garder ses factures originales (obligation de 10 ans, L123-22) | Melvyn (écrans) | en cours le 18/12 |
+| Afficher dans l'application que la lecture est faite par une IA, et marquer le brouillon de négociation « rédigé par une IA » (AI Act, article 50) | Aïssatou (écrans) | PR du 18/12 |
+| Rappeler au boulanger de garder ses factures originales (obligation de 10 ans, L123-22) | Aïssatou (écrans) | PR du 18/12 |
 | Ajouter des comptes : connexion par boulangerie, et vérification de chaque appel au serveur | équipe technique | avant la mise en service réelle |
 | Fixer une durée maximale pour les documents en attente ou refusés, puis les effacer | serveur | avant la mise en service réelle |
 | Créer la société qui porte Mercuriale : c'est elle qui signe les DPA avec les boulangers et les prestataires | CMO | avant la mise en service réelle |

@@ -75,7 +75,7 @@ originales pendant 10 ans (Code de commerce, L123-22).
 | Base fermée : sécurité par ligne (RLS) sur les 8 tables, aucun accès public ; seul le serveur y accède | en place |
 | Chaque requête du serveur filtre sur la boulangerie | en place |
 | **Aucune photo ni PDF gardé sur le serveur** : le fichier reste en mémoire le temps de la lecture | en place |
-| Pour vérifier la lecture, la photo peut être revue sur l'écran Valider, **seulement dans le navigateur** de la personne qui vient de l'envoyer, tant que la page reste ouverte ; rien n'est envoyé ni gardé côté serveur pour cela | en relecture (#74) |
+| Pour vérifier la lecture, la photo peut être revue sur l'écran Valider, **seulement dans le navigateur** de la personne qui vient de l'envoyer, tant que la page reste ouverte et jusqu'à la validation ou au refus (20 photos au plus) ; rien n'est envoyé ni gardé côté serveur pour cela | en place (#74) |
 | Hébergement en Europe : Render à Francfort, Supabase à Paris | en place |
 | Calculs faits par du code testé (148 tests), chiffres rédigés par l'IA vérifiés par le code | en place |
 | **Comptes et connexion** : chaque appel au serveur vérifie qui le fait | **à faire, bloquant** |
