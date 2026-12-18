@@ -90,8 +90,11 @@ function decider(choix) {
   choixEnCours.value = choix
   erreur.value = ''
   envoyerDecision(alerte.value, choix, changer.value)
-    .catch(() => {
-      erreur.value = "La décision n'a pas pu être enregistrée. Réessayez."
+    .catch((e) => {
+      // 409 (mode réel) : une décision existe déjà pour cette alerte (autre
+      // onglet, autre appareil). Ce n'est pas une panne : on affiche la phrase
+      // du serveur, qui dit quoi faire (« Utilisez « Changer d'avis » »).
+      erreur.value = e && e.statut === 409 ? e.message : "La décision n'a pas pu être enregistrée. Réessayez."
     })
     .finally(() => {
       envoi.value = false

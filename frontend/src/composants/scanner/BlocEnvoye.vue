@@ -9,7 +9,10 @@
     - « C'est traité » : lu, puis validé ou refusé depuis ;
     - « Plutôt un devis ? » (nouveau, #49) : envoyé comme facture alors que
       l'IA lit un devis, ou l'inverse, ou l'IA n'est pas sûre. On ne rejette
-      pas : le boulanger confirme en un clic, sans renvoyer le document.
+      pas : le boulanger confirme en un clic, sans renvoyer le document ;
+    - « Déjà enregistré » et « Lecture impossible » (mode réel, #19) : le
+      document est un doublon, ou l'IA n'a pas pu le lire. Le message vient
+      du serveur.
   « anime » : le résultat vient d'arriver, seules les étapes qui changent
   se posent (classes n-... du CSS de la démo).
 -->
@@ -49,8 +52,12 @@ const messageType = computed(() =>
 // Tuiles de couleur du titre (mêmes que la démo)
 const VERT = { fond: 'var(--pistache-vif)', dessin: ICONE_OK, couleur: '#141418', trait: 2.6 }
 const GRIS = { fond: 'var(--surface-alt)', dessin: ICONE_INFO, couleur: '#141418', trait: 2 }
-const tuile = computed(() => (situation.value === 'type-a-confirmer' ? GRIS : VERT))
-const titre = computed(() => ({ 'en-cours': "C'est envoyé.", 'a-valider': "C'est lu.", traite: "C'est lu.", 'type-a-confirmer': titreType.value })[situation.value])
+const tuile = computed(() => (['type-a-confirmer', 'doublon', 'erreur'].includes(situation.value) ? GRIS : VERT))
+const titre = computed(() => ({ 'en-cours': "C'est envoyé.", 'a-valider': "C'est lu.", traite: "C'est lu.", 'type-a-confirmer': titreType.value, doublon: 'Déjà enregistré.', erreur: 'Lecture impossible.' })[situation.value])
+
+// Mode réel : message si le serveur ne répond pas pendant le suivi (« Nouvel
+// essai en cours… », demandé par Aïssatou), ou si la confirmation du type a échoué
+const reseau = computed(() => (s.value.suivi && s.value.suivi.reseau) || '')
 
 /**
  * Résumé du document lu : « Facture Grossiste Leduc, 2 lignes, dont 1 à
@@ -80,13 +87,24 @@ const etapes = computed(() => {
       { classe: 'fait', titre: "Mercuriale l'a lu", detail: resumeDoc(r.value.doc) },
       { classe: 'fait', titre: "C'est traité", detail: "Ce document n'est plus à valider." }]
   }
+  if (situation.value === 'doublon') {
+    return [recu,
+      { classe: 'fait', titre: "Mercuriale l'a lu", change: 'point titre' },
+      { classe: 'neutre pose', titre: 'Pas compté deux fois', detail: r.value.message, message: true, change: 'point titre detail apres' }]
+  }
+  if (situation.value === 'erreur') {
+    return [recu,
+      { classe: 'echec pose', titre: "Mercuriale n'a pas pu le lire", detail: r.value.message, message: true, change: 'point titre detail apres' }]
+  }
   if (situation.value === 'type-a-confirmer') {
     return [recu,
       { classe: 'fait', titre: "Mercuriale l'a lu", change: 'point titre' },
       { classe: 'en-cours pose', titre: 'À vous de confirmer', detail: messageType.value, message: true, change: 'point titre detail apres' }]
   }
   return [recu,
-    { classe: 'en-cours', titre: 'Mercuriale le lit', detail: 'En cours : quelques secondes, parfois une minute.' },
+    // Pas besoin d'attendre (lecture en arrière-plan, #19) : le document
+    // arrive tout seul dans « À valider » (etat.js recharge pendant la lecture)
+    { classe: 'en-cours', titre: 'Mercuriale le lit', detail: "De quelques secondes à 2 minutes. Pas besoin d'attendre : scannez le suivant, il arrivera tout seul dans « À valider »." },
     { classe: '', titre: 'À vous de valider', detail: "Dès que c'est lu, vous pourrez vérifier ici. Les hausses se calculent ensuite." }]
 })
 
@@ -127,6 +145,9 @@ const resultat = computed(() => !!r.value && situation.value !== 'traite')
         <span v-if="e.suspect" class="pastille danger"><Icone :d="ICONE_BOUCLIER" :taille="13" couleur="#FFFFFF" :epaisseur="2.3" />Suspect : regardez-le de près</span>
       </li>
     </ol>
+    <div v-if="reseau" class="encadre-info" role="status" style="margin-top: 12px">
+      <p class="encadre-info-msg">{{ reseau }}</p>
+    </div>
   </section>
 
   <template v-if="situation === 'a-valider'">
