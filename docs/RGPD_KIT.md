@@ -41,7 +41,7 @@ Pas de DPO ni de bandeau cookies : voir [RGPD.md](RGPD.md), section 7.
 |---|---|
 | Objet | Lire les factures et devis de fournisseurs envoyés par le boulanger, en extraire les prix, les comparer et l'alerter des hausses |
 | Durée | Celle de l'abonnement au service |
-| Nature des opérations | Réception du fichier, lecture par une IA, enregistrement des lignes validées par le boulanger, calculs, affichage |
+| Nature des opérations | Réception du fichier, lecture par une IA, enregistrement des lignes validées par le boulanger, calculs (comparaison à l'historique, aux devis et aux indices publics de l'INSEE), affichage, suivi des décisions de négociation du boulanger (choix, date d'envoi de son message) |
 | Données | Contenu des factures et devis : nom, adresse, téléphone, e-mail d'un fournisseur ou de son contact lorsqu'il s'agit d'une personne ; produits, quantités, prix |
 | Personnes concernées | Fournisseurs en entreprise individuelle, commerciaux et contacts des fournisseurs, livreurs |
 | Données exclues | Aucune donnée sensible ni bancaire n'est attendue. Le boulanger s'engage à ne pas en envoyer |
@@ -74,7 +74,8 @@ originales pendant 10 ans (Code de commerce, L123-22).
 | Aucune clé dans le code : clés dans les variables de l'hébergeur et un `.env` jamais envoyé sur GitHub | en place |
 | Base fermée : sécurité par ligne (RLS) sur les 8 tables, aucun accès public ; seul le serveur y accède | en place |
 | Chaque requête du serveur filtre sur la boulangerie | en place |
-| **Aucune photo ni PDF gardé** : le fichier reste en mémoire le temps de la lecture | en place |
+| **Aucune photo ni PDF gardé sur le serveur** : le fichier reste en mémoire le temps de la lecture | en place |
+| Pour vérifier la lecture, la photo peut être revue sur l'écran Valider, **seulement dans le navigateur** de la personne qui vient de l'envoyer, tant que la page reste ouverte ; rien n'est envoyé ni gardé côté serveur pour cela | en relecture (#74) |
 | Hébergement en Europe : Render à Francfort, Supabase à Paris | en place |
 | Calculs faits par du code testé (148 tests), chiffres rédigés par l'IA vérifiés par le code | en place |
 | **Comptes et connexion** : chaque appel au serveur vérifie qui le fait | **à faire, bloquant** |

@@ -21,6 +21,9 @@ technique. Ce document décrit des choix techniques. Il ne remplace pas l'avis d
   une offre payante (section 3).
 - **La photo ou le PDF n'est jamais enregistré** : il reste en mémoire le temps de la
   lecture, puis disparaît. Seules les lignes lues et les prix validés sont gardés.
+  La photo peut être revue sur l'écran **Valider**, mais seulement dans le navigateur
+  de la personne qui vient de l'envoyer, tant que la page reste ouverte : rien n'est
+  envoyé ni gardé côté serveur pour cela (#74).
 - **Pas encore de connexion** : la démo n'a qu'une boulangerie, sans compte ni mot de
   passe. C'est acceptable avec des données fictives, pas pour de vrais clients
   (section 6).
@@ -59,7 +62,11 @@ flowchart LR
 1. Le boulanger envoie une photo ou un PDF par le bouton **Facture** ou **Devis**.
 2. Le serveur garde le fichier **en mémoire seulement**, le temps de la lecture. Il ne
    l'écrit ni sur le disque, ni dans la base. Après la lecture, ou si le serveur
-   redémarre, le fichier disparaît.
+   redémarre, le fichier disparaît. Pour comparer avec ce qui a été lu, l'écran
+   **Valider** montre la photo à partir de la copie restée dans le navigateur de la
+   personne qui vient de l'envoyer, tant que la page reste ouverte (#74). Sur un autre
+   appareil ou après un rechargement, il n'y a plus de photo : l'écran invite à
+   comparer avec la facture papier.
 3. Le serveur envoie le document à **Gemini**, qui renvoie les lignes lues. C'est la
    seule étape où le document sort de l'infrastructure européenne : il est traité aux
    États-Unis.
@@ -146,7 +153,7 @@ données qu'elles hébergent. Un serveur à Francfort ne supprime donc pas ce ri
 
 | Donnée | Durée proposée |
 |---|---|
-| Photo ou PDF envoyé | **jamais enregistré** : en mémoire le temps de la lecture seulement |
+| Photo ou PDF envoyé | **jamais enregistré** : en mémoire le temps de la lecture seulement. L'aperçu de l'écran Valider reste dans le navigateur de la personne qui l'a envoyé, tant que la page est ouverte |
 | Lignes lues avant validation | jusqu'à la validation ou au refus. **À ajouter** : une durée maximale (par exemple 7 jours), car aujourd'hui un document en attente n'expire pas |
 | Lignes lues d'un document refusé (ou doublon) | gardées dans le document refusé. **À ajouter** : les effacer après quelques jours |
 | Prix validés, alertes et décisions | tant que la boulangerie est cliente, **effacés à la fermeture du compte** |
