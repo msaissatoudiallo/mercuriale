@@ -148,6 +148,20 @@ export function noterMessageEnvoye(alerteId) {
 }
 
 /**
+ * Le boulanger corrige la date imprimée (remarque de Jane, PR #68) : en mode
+ * réel, elle est enregistrée tout de suite, et l'ordre de validation
+ * (« Validez d'abord... ») est recalculé au rechargement. Sans relecture.
+ * Une erreur n'empêche rien : la date part aussi avec la validation.
+ */
+export function enregistrerDate(id, date) {
+  etat.dates[id] = date
+  if (MODE_DEMO || !date) return Promise.resolve()
+  return appelerApi('/documents/' + id + '/date', { methode: 'POST', json: { date_document: date } })
+    .then(() => charger())
+    .catch((e) => console.warn('[Mercuriale] date non enregistrée, elle partira avec la validation :', e.message))
+}
+
+/**
  * Envoie la réponse du boulanger sur un document lu : « valider » (avec ses
  * corrections et la date corrigée) ou « refuser ». « reprendre » vaut vrai
  * quand il refuse pour reprendre une photo floue.
