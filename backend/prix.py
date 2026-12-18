@@ -13,6 +13,7 @@ from datetime import date, timedelta
 from alertes import boulangerie_courante, lignes_avec_fournisseur
 from base_donnees import BaseDonnees
 from calculs import FENETRE_JOURS, arrondi_js, lire_date, meme_fournisseur, meme_produit, nombre
+from marche import Marche
 
 
 def est_utilisable(ligne: dict) -> bool:
@@ -40,12 +41,14 @@ def devis_valables(lignes_devis: list[dict], aujourd_hui: date) -> list[dict]:
     return valables
 
 
-def prix_par_produit(lignes_facture: list[dict], lignes_devis: list[dict], aujourd_hui: date) -> list[dict]:
+def prix_par_produit(lignes_facture: list[dict], lignes_devis: list[dict], aujourd_hui: date,
+                     marche: Marche | None = None) -> list[dict]:
     """Une fiche par produit acheté, dans la forme attendue par l'écran (#21).
 
     Paramètres :
         lignes_facture, lignes_devis : les lignes validées, avec le nom du fournisseur.
         aujourd_hui : la date du jour, à fixer dans les tests.
+        marche : le marché INSEE (#64) ; sans lui, l'écran affiche « - ».
     Retourne les fiches, les plus fortes variations d'abord.
     """
     # Du plus récent au plus ancien : la première ligne d'un groupe est le dernier prix payé
@@ -60,6 +63,7 @@ def prix_par_produit(lignes_facture: list[dict], lignes_devis: list[dict], aujou
             groupe.append(ligne)
 
     devis = devis_valables(lignes_devis, aujourd_hui)
+    marche = marche or Marche({})
     fiches = []
     for groupe in groupes:
         dernier = groupe[0]
@@ -84,16 +88,21 @@ def prix_par_produit(lignes_facture: list[dict], lignes_devis: list[dict], aujou
             # Choix : on compare les prix arrondis, ceux que le boulanger voit
             "moins_cher": ({"fournisseur": ailleurs.get("fournisseur") or "Fournisseur inconnu", "prix": prix_ailleurs}
                            if ailleurs and prix_ailleurs < arrondi_js(prix, 2) else None),
-            # La comparaison INSEE n'est pas encore branchée : l'écran affiche « - »
-            "marche_france": None,
+            # Le marché INSEE (#64) : None si l'INSEE n'a pas répondu, l'écran affiche alors « - »
+            "marche_france": marche.pour_produit(dernier["produit"]),
         })
     return sorted(fiches, key=lambda f: (-abs(f["variation_pct"] or 0), f["produit"]))
 
 
-def donnees_prix(base: BaseDonnees, aujourd_hui: date | None = None) -> dict:
-    """Lit la base et prépare l'écran Mes prix. Cette fonction n'écrit rien."""
+def donnees_prix(base: BaseDonnees, aujourd_hui: date | None = None, marche: Marche | None = None) -> dict:
+    """Lit la base et prépare l'écran Mes prix. Cette fonction n'écrit rien.
+
+    « marche » : la vue de tout le marché français (« Voir tout le marché »), None sans INSEE.
+    """
     ici = boulangerie_courante(base)["id"]
+    marche = marche or Marche({})
     fournisseurs = {f["id"]: f for f in base.lire("fournisseurs", boulangerie_id=f"eq.{ici}")}
     return {"prix": prix_par_produit(lignes_avec_fournisseur(base, "lignes_facture", ici, fournisseurs),
                                      lignes_avec_fournisseur(base, "lignes_devis", ici, fournisseurs),
-                                     aujourd_hui or date.today())}
+                                     aujourd_hui or date.today(), marche),
+            "marche": marche.vue_ensemble()}

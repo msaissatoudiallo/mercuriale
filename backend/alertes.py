@@ -15,6 +15,7 @@ from datetime import date, datetime, timedelta, timezone
 from agents.agent_redaction import AgentRedaction
 from base_donnees import BaseDonnees, ErreurBase
 from calculs import arrondi_js, calculer_alertes, meme_produit, nombre
+from marche import Marche
 
 journal = logging.getLogger(__name__)
 
@@ -157,12 +158,13 @@ def rediger_alertes(base: BaseDonnees, boulangerie: dict, document: dict, redact
 
 # ---------- 2. Préparer l'écran ----------
 
-def fiche_alerte(a: dict, fournisseurs: dict) -> dict:
-    """Une alerte de la base, dans la forme attendue par les écrans (#21)."""
+def fiche_alerte(a: dict, fournisseurs: dict, marche: Marche) -> dict:
+    """Une alerte de la base, dans la forme attendue par les écrans (#21), avec le marché INSEE (#64)."""
     hausse = (nombre(a.get("variation_pct")) or 0) > 0 and (nombre(a.get("ancien_prix")) or 0) > 0
     impact = (nombre(a.get("impact_mensuel")) or 0) if hausse else 0
     economie = nombre(a.get("economie_mensuelle")) or 0
     fournisseur = fournisseurs.get(a.get("fournisseur_id")) or {}
+    marche_france = marche.pour_produit(a.get("produit") or "")
     return {
         **{champ: a.get(champ) for champ in CHAMPS_ECRAN},
         "type_alerte": TYPE_ECRAN.get(a.get("type_alerte"), a.get("type_alerte")),
@@ -173,9 +175,9 @@ def fiche_alerte(a: dict, fournisseurs: dict) -> dict:
         "a_gagner": max(0, impact, economie),
         # Pour préremplir l'envoi du message (brief n° 23)
         "coordonnees": {cle: fournisseur.get(cle) for cle in ("contact", "email", "telephone")},
-        # La comparaison INSEE n'est pas encore branchée : les écrans cachent ce bloc s'il est vide
-        "marche_france": None,
-        "marche_au_rythme": None,
+        # Le marché INSEE (#64) : None si l'INSEE n'a pas répondu, les écrans cachent alors ce bloc
+        "marche_france": marche_france,
+        "marche_au_rythme": Marche.au_rythme(a, marche_france),
     }
 
 
@@ -194,12 +196,14 @@ def dernieres_par_produit(alertes: list[dict]) -> list[dict]:
     return gardees
 
 
-def donnees_alertes(base: BaseDonnees, maintenant: datetime | None = None) -> dict:
+def donnees_alertes(base: BaseDonnees, maintenant: datetime | None = None, marche: Marche | None = None) -> dict:
     """Ce que l'écran Aujourd'hui affiche sur les alertes et les décisions.
 
     maintenant : l'heure actuelle, à fixer seulement dans les tests.
+    marche : le marché INSEE (#64) ; sans lui, les écrans cachent le bloc du marché.
     """
     maintenant = maintenant or datetime.now(timezone.utc)
+    marche = marche or Marche({})
     ici = f"eq.{boulangerie_courante(base)['id']}"
     alertes = base.lire("alertes", boulangerie_id=ici, order="created_at.desc", limit=LIMITE_ALERTES)
     fournisseurs = {f["id"]: f for f in base.lire("fournisseurs", boulangerie_id=ici)}
@@ -211,7 +215,7 @@ def donnees_alertes(base: BaseDonnees, maintenant: datetime | None = None) -> di
 
     decidees = {d["alerte_id"] for d in decisions}
     dernieres = dernieres_par_produit(alertes)
-    a_decider = sorted((fiche_alerte(a, fournisseurs) for a in dernieres if a["id"] not in decidees),
+    a_decider = sorted((fiche_alerte(a, fournisseurs, marche) for a in dernieres if a["id"] not in decidees),
                        key=lambda a: a["a_gagner"], reverse=True)
 
     # Les hausses des 7 derniers jours, même décidées : une hausse reste une hausse
@@ -228,7 +232,7 @@ def donnees_alertes(base: BaseDonnees, maintenant: datetime | None = None) -> di
             "produits": [a["produit"] for a in hausses],
         },
         "a_decider": a_decider,
-        "decisions": [fiche_decision(d, fiche_alerte(par_id[d["alerte_id"]], fournisseurs))
+        "decisions": [fiche_decision(d, fiche_alerte(par_id[d["alerte_id"]], fournisseurs, marche))
                       for d in decisions[:DECISIONS_AFFICHEES]],
     }
 

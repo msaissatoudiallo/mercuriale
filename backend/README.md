@@ -13,6 +13,7 @@ API en Python avec FastAPI : réception des documents, lecture par l'IA, calculs
 | `documents.py` | Les règles de l'import (#19) : lecture en arrière-plan avec relances si l'IA est saturée, doublons, changement de type sans relecture, validation qui enregistre les prix puis crée les alertes, lectures interrompues par un redémarrage |
 | `routes_alertes.py` | Les routes `GET /alertes` et `POST /decisions` (#31) |
 | `alertes.py` | Les règles des alertes et des décisions (#31). `creer_alertes()` est à appeler après la validation d'une facture (#19) |
+| `marche.py` | Le marché français (#64) : les indices de prix publics de l'INSEE (sans clé), gardés une journée en mémoire ; prix « au rythme du marché ». Si l'INSEE ne répond pas, les écrans cachent ce bloc |
 | `base_donnees.py` | Les appels à la base Supabase (#31) : lire, ajouter, modifier |
 | `agents/agent_redaction.py` | `AgentRedaction` (#31) : textes des alertes et message de négociation. Le code vérifie chaque chiffre et garde un modèle de secours |
 | `config.py` | Lecture des variables d'environnement (aucune clé dans le code) |
