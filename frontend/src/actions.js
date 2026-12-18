@@ -94,6 +94,60 @@ export function envoyerDecision(alerte, choix, changer) {
 }
 
 /**
+ * « Annuler » juste après une décision (test du 18/12) : la décision est
+ * effacée, et l'alerte revient dans « À décider », sans passer par
+ * « Changer d'avis ». Renvoie une promesse, rejetée en cas d'échec.
+ */
+export function annulerDecision(alerte) {
+  const fini = () => {
+    delete etat.resultats[alerte.id]
+    reafficher()
+    annoncer('Décision annulée.')
+  }
+  if (MODE_DEMO) {
+    return new Promise((resolve) => {
+      setTimeout(() => {
+        const demo = donneesDemo()
+        demo.decisions = (demo.decisions || []).filter((x) => String(x.alerte_id) !== String(alerte.id))
+        if (!(demo.a_decider || []).some((x) => String(x.id) === String(alerte.id))) {
+          demo.a_decider = [...(demo.a_decider || []), cloner(alerte)].sort((a, b) => b.a_gagner - a.a_gagner)
+        }
+        demoRecalculerSemaine()
+        publierDemo()
+        fini()
+        resolve({ ok: true })
+      }, DELAI_DEMO)
+    })
+  }
+  return appelerApi('/decisions/' + alerte.id + '/annulation', { methode: 'POST' }).then(() => {
+    fini()
+    charger()
+    return { ok: true }
+  })
+}
+
+/**
+ * Note que le boulanger a envoyé ou copié son message de négociation
+ * (test du 18/12) : au retour sur l'écran, il voit « Message envoyé le... »
+ * au lieu d'un bouton qui l'invite à l'envoyer de nouveau. Mercuriale
+ * n'envoie rien : seule la date est gardée. Une erreur n'empêche pas l'envoi
+ * (déjà fait par le téléphone) : elle est seulement écrite dans la console.
+ */
+export function noterMessageEnvoye(alerteId) {
+  const le = new Date().toISOString()
+  if (etat.resultats[alerteId]) etat.resultats[alerteId].message_envoye_le = le
+  if (MODE_DEMO) {
+    const decision = (donneesDemo().decisions || []).find((x) => String(x.alerte_id) === String(alerteId))
+    if (decision) decision.message_envoye_le = le
+    publierDemo()
+    return Promise.resolve()
+  }
+  return appelerApi('/decisions/' + alerteId + '/message-envoye', { methode: 'POST' })
+    .then(() => charger())
+    .catch((e) => console.warn('[Mercuriale] envoi du message non noté :', e.message))
+}
+
+/**
  * Envoie la réponse du boulanger sur un document lu : « valider » (avec ses
  * corrections et la date corrigée) ou « refuser ». « reprendre » vaut vrai
  * quand il refuse pour reprendre une photo floue.
