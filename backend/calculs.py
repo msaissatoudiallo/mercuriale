@@ -382,6 +382,117 @@ def _prix_valide(ligne):
     return ligne.get("produit") and (nombre(ligne.get("prix_par_unite_base")) or 0) > 0
 
 
+def _fenetre(date_doc):
+    """La période de ±30 jours autour de la facture (FENETRE_JOURS)."""
+    return date_doc - timedelta(days=FENETRE_JOURS), date_doc + timedelta(days=FENETRE_JOURS)
+
+
+def _historique_du_fournisseur(lignes_facture, document, date_doc):
+    """a. Les lignes du même fournisseur, avant la date de cette facture (requête 7a des CMO)."""
+    return [l for l in lignes_facture if _prix_valide(l) and meme_fournisseur(l, document)
+            and lire_date(l.get("date_document")) and lire_date(l["date_document"]) < date_doc]
+
+
+def _devis_concurrents(lignes_devis, document, date_doc):
+    """b. Les devis des autres fournisseurs, à ±30 jours, pas expirés et pas en promo (requête 7b)."""
+    debut, fin = _fenetre(date_doc)
+    concurrents = []
+    for d in lignes_devis:
+        jour = lire_date(d.get("date_document"))
+        fin_validite = lire_date(d.get("date_fin_validite"))
+        if (_prix_valide(d) and not meme_fournisseur(d, document) and jour and debut <= jour <= fin
+                and (fin_validite is None or fin_validite >= date_doc) and d.get("type_prix") != "promo"):
+            concurrents.append(d)
+    return concurrents
+
+
+def _achats_30_jours(lignes_facture, date_doc):
+    """c. Les achats des 30 jours avant la facture, tous fournisseurs (requête 7c)."""
+    debut, _ = _fenetre(date_doc)
+    return [l for l in lignes_facture if l.get("produit") and lire_date(l.get("date_document"))
+            and debut <= lire_date(l["date_document"]) <= date_doc]
+
+
+def _mesurer(ligne, historique, concurrents, achats_30j):
+    """Les chiffres d'une ligne : dernier prix, moins cher ailleurs, variation, impact, économie.
+
+    Retourne None si la ligne n'a pas de prix au kilo ou au litre.
+    Choix : max() et min() plutôt que trier toute la liste pour en garder un seul.
+    """
+    nouveau = nombre(ligne.get("prix_par_unite_base"))
+    if nouveau is None:
+        return None
+    avant = max((h for h in historique if meme_produit(h, ligne)),
+                key=lambda h: (str(h.get("date_document")), h.get("id") or 0), default=None)
+    moins_cher = min((c for c in concurrents if meme_produit(c, ligne)),
+                     key=lambda c: nombre(c["prix_par_unite_base"]), default=None)
+    ancien = nombre(avant["prix_par_unite_base"]) if avant else None
+    prix_ailleurs = nombre(moins_cher["prix_par_unite_base"]) if moins_cher else None
+    qte30 = sum(nombre(a.get("quantite_base")) or 0 for a in achats_30j if meme_produit(a, ligne))
+
+    variation = (nouveau - ancien) / ancien * 100 if ancien else None
+    impact = (nouveau - ancien) * qte30 if ancien is not None else None
+    ecart = (nouveau - prix_ailleurs) / prix_ailleurs * 100 if prix_ailleurs else None
+    gain = (nouveau - prix_ailleurs) * qte30 if prix_ailleurs is not None else None
+    return {
+        "nouveau": nouveau, "avant": avant, "ancien": ancien, "moins_cher": moins_cher,
+        "prix_ailleurs": prix_ailleurs, "qte30": qte30, "variation": variation, "impact": impact,
+        "ecart": ecart, "gain": gain,
+        "hausse": _depasse_les_seuils(variation, impact),
+        "ailleurs": _depasse_les_seuils(ecart, gain),
+    }
+
+
+def _depasse_les_seuils(pct, euros_mois):
+    """Plus de 3 % ET (au moins 5 €/mois OU au moins 8 %) : la règle des alertes."""
+    return pct is not None and pct > SEUIL_PCT and (euros_mois >= SEUIL_EUROS_MOIS or pct >= SEUIL_FORT)
+
+
+def _fiche_alerte(document, ligne, date_doc, m):
+    """L'alerte d'une ligne, avec ses chiffres et ses textes déjà mis en forme."""
+    hausse, ailleurs = m["hausse"], m["ailleurs"]
+    ancien, avant, moins_cher = m["ancien"], m["avant"], m["moins_cher"]
+    u = SYMBOLE.get(ligne.get("unite_base"), ligne.get("unite_base"))
+    type_alerte = ("hausse_et_moins_cher_ailleurs" if hausse and ailleurs
+                   else "hausse" if hausse else "moins_cher_ailleurs")
+    return {
+        "type_alerte": type_alerte,
+        "produit": ligne.get("produit"),
+        "libelle_exact": ligne.get("libelle_exact"),
+        "fournisseur": document.get("fournisseur"),
+        "fournisseur_id": document.get("fournisseur_id"),
+        "numero_document": document.get("numero_document"),
+        "date_document": date_doc.isoformat(),
+        "unite_base": ligne.get("unite_base"),
+        "ancien_prix": arrondi_js(ancien, 2) if ancien is not None else None,
+        "date_ancien_prix": str(avant["date_document"])[:10] if avant else None,
+        "nouveau_prix": arrondi_js(m["nouveau"], 2),
+        "variation_pct": arrondi_js(m["variation"], 1) if m["variation"] is not None else None,
+        "quantite_30j": arrondi_js(m["qte30"], 2),
+        "impact_mensuel": arrondi_js(m["impact"]) if m["impact"] is not None else None,
+        "fournisseur_moins_cher": moins_cher.get("fournisseur") if ailleurs else None,
+        "prix_moins_cher": arrondi_js(m["prix_ailleurs"], 2) if ailleurs else None,
+        "date_prix_moins_cher": str(moins_cher["date_document"])[:10] if ailleurs else None,
+        "ecart_pct": arrondi_js(m["ecart"], 1) if ailleurs else None,
+        "economie_mensuelle": arrondi_js(m["gain"]) if ailleurs else None,
+        # Chiffres déjà mis en forme : l'agent de rédaction (#31) doit les recopier tels quels,
+        # et le code vérifiera qu'il ne les a pas changés.
+        "textes": {
+            "ancien_prix": f"{euros(ancien)}/{u}" if hausse else None,
+            "nouveau_prix": f"{euros(m['nouveau'])}/{u}",
+            "variation": pourcentage(m["variation"]) if hausse else None,
+            "impact_mensuel": euros(arrondi_js(m["impact"]), 0) if hausse else None,
+            "quantite_mois": f"{arrondi_js(m['qte30'], 1):g}".replace(".", ",") + f" {u}",
+            "date_facture": date_fr(date_doc.isoformat()),
+            "date_ancien_prix": date_fr(avant["date_document"]) if hausse else None,
+            "prix_moins_cher": f"{euros(m['prix_ailleurs'])}/{u}" if ailleurs else None,
+            "date_prix_moins_cher": date_fr(moins_cher["date_document"]) if ailleurs else None,
+            "ecart": pourcentage(m["ecart"]) if ailleurs else None,
+            "economie_mensuelle": euros(arrondi_js(m["gain"]), 0) if ailleurs else None,
+        },
+    }
+
+
 def calculer_alertes(document, lignes_facture, lignes_devis):
     """Compare chaque ligne d'une facture validée à l'historique et aux devis.
 
@@ -398,92 +509,18 @@ def calculer_alertes(document, lignes_facture, lignes_devis):
       est plus de 3 % moins cher, avec la même condition 5 €/mois ou 8 %.
       Les prix promo sont exclus : une promo temporaire ne se compare pas à un prix
       habituel (règle du schéma docs/BASE_DE_DONNEES.md et du format data, #29).
+
+    Choix (relecture avec la grille de Hakim, #75) : chaque étape est une petite
+    fonction nommée ; les résultats sont les mêmes, les tests le vérifient.
     """
     date_doc = lire_date(document["date_document"])
-    debut_fenetre = date_doc - timedelta(days=FENETRE_JOURS)
-    fin_fenetre = date_doc + timedelta(days=FENETRE_JOURS)
-
-    # a. Historique : lignes du même fournisseur, avant la date de cette facture (requête 7a)
-    historique = [l for l in lignes_facture if _prix_valide(l) and meme_fournisseur(l, document)
-                  and lire_date(l.get("date_document")) and lire_date(l["date_document"]) < date_doc]
-    # b. Devis des autres fournisseurs, à ±30 jours, pas expirés et pas en promo (requête 7b)
-    concurrents = []
-    for d in lignes_devis:
-        jour = lire_date(d.get("date_document"))
-        fin_validite = lire_date(d.get("date_fin_validite"))
-        if (_prix_valide(d) and not meme_fournisseur(d, document) and jour
-                and debut_fenetre <= jour <= fin_fenetre
-                and (fin_validite is None or fin_validite >= date_doc)
-                and d.get("type_prix") != "promo"):
-            concurrents.append(d)
-    # c. Quantités achetées sur les 30 jours avant la facture, tous fournisseurs (requête 7c)
-    achats_30j = [l for l in lignes_facture if l.get("produit") and lire_date(l.get("date_document"))
-                  and debut_fenetre <= lire_date(l["date_document"]) <= date_doc]
+    historique = _historique_du_fournisseur(lignes_facture, document, date_doc)
+    concurrents = _devis_concurrents(lignes_devis, document, date_doc)
+    achats_30j = _achats_30_jours(lignes_facture, date_doc)
 
     alertes = []
-    for l in document["lignes"]:
-        nouveau = nombre(l.get("prix_par_unite_base"))
-        if nouveau is None:
-            continue
-        u = SYMBOLE.get(l.get("unite_base"), l.get("unite_base"))
-
-        avants = sorted((h for h in historique if meme_produit(h, l)),
-                        key=lambda h: (str(h.get("date_document")), h.get("id") or 0), reverse=True)
-        avant = avants[0] if avants else None
-        ancien = nombre(avant["prix_par_unite_base"]) if avant else None
-
-        qte30 = sum(nombre(a.get("quantite_base")) or 0 for a in achats_30j if meme_produit(a, l))
-
-        moins_chers = sorted((c for c in concurrents if meme_produit(c, l)),
-                             key=lambda c: nombre(c["prix_par_unite_base"]))
-        moins_cher = moins_chers[0] if moins_chers else None
-        prix_moins_cher = nombre(moins_cher["prix_par_unite_base"]) if moins_cher else None
-
-        variation = (nouveau - ancien) / ancien * 100 if ancien else None
-        impact = (nouveau - ancien) * qte30 if ancien is not None else None
-        ecart = (nouveau - prix_moins_cher) / prix_moins_cher * 100 if prix_moins_cher else None
-        gain = (nouveau - prix_moins_cher) * qte30 if prix_moins_cher is not None else None
-
-        hausse = variation is not None and variation > SEUIL_PCT and (impact >= SEUIL_EUROS_MOIS or variation >= SEUIL_FORT)
-        ailleurs = ecart is not None and ecart > SEUIL_PCT and (gain >= SEUIL_EUROS_MOIS or ecart >= SEUIL_FORT)
-        if not hausse and not ailleurs:
-            continue
-
-        type_alerte = "hausse_et_moins_cher_ailleurs" if hausse and ailleurs else "hausse" if hausse else "moins_cher_ailleurs"
-        alertes.append({
-            "type_alerte": type_alerte,
-            "produit": l.get("produit"),
-            "libelle_exact": l.get("libelle_exact"),
-            "fournisseur": document.get("fournisseur"),
-            "fournisseur_id": document.get("fournisseur_id"),
-            "numero_document": document.get("numero_document"),
-            "date_document": date_doc.isoformat(),
-            "unite_base": l.get("unite_base"),
-            "ancien_prix": arrondi_js(ancien, 2) if ancien is not None else None,
-            "date_ancien_prix": str(avant["date_document"])[:10] if avant else None,
-            "nouveau_prix": arrondi_js(nouveau, 2),
-            "variation_pct": arrondi_js(variation, 1) if variation is not None else None,
-            "quantite_30j": arrondi_js(qte30, 2),
-            "impact_mensuel": arrondi_js(impact) if impact is not None else None,
-            "fournisseur_moins_cher": moins_cher.get("fournisseur") if ailleurs else None,
-            "prix_moins_cher": arrondi_js(prix_moins_cher, 2) if ailleurs else None,
-            "date_prix_moins_cher": str(moins_cher["date_document"])[:10] if ailleurs else None,
-            "ecart_pct": arrondi_js(ecart, 1) if ailleurs else None,
-            "economie_mensuelle": arrondi_js(gain) if ailleurs else None,
-            # Chiffres déjà mis en forme : l'agent de rédaction (#31) doit les recopier tels quels,
-            # et le code vérifiera qu'il ne les a pas changés.
-            "textes": {
-                "ancien_prix": f"{euros(ancien)}/{u}" if hausse else None,
-                "nouveau_prix": f"{euros(nouveau)}/{u}",
-                "variation": pourcentage(variation) if hausse else None,
-                "impact_mensuel": euros(arrondi_js(impact), 0) if hausse else None,
-                "quantite_mois": f"{arrondi_js(qte30, 1):g}".replace(".", ",") + f" {u}",
-                "date_facture": date_fr(date_doc.isoformat()),
-                "date_ancien_prix": date_fr(avant["date_document"]) if hausse else None,
-                "prix_moins_cher": f"{euros(prix_moins_cher)}/{u}" if ailleurs else None,
-                "date_prix_moins_cher": date_fr(moins_cher["date_document"]) if ailleurs else None,
-                "ecart": pourcentage(ecart) if ailleurs else None,
-                "economie_mensuelle": euros(arrondi_js(gain), 0) if ailleurs else None,
-            },
-        })
+    for ligne in document["lignes"]:
+        mesure = _mesurer(ligne, historique, concurrents, achats_30j)
+        if mesure and (mesure["hausse"] or mesure["ailleurs"]):
+            alertes.append(_fiche_alerte(document, ligne, date_doc, mesure))
     return alertes
