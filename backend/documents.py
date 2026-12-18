@@ -331,6 +331,15 @@ def fiche_document(d: dict, heure: datetime | None = None) -> dict:
     return {**fiche, "etat": "a_valider"}
 
 
+# Où vont les lignes validées, et les colonnes enregistrées pour chaque type
+TABLES_LIGNES = {"facture": "lignes_facture", "devis": "lignes_devis"}
+COLONNES_LIGNES = {
+    "facture": ("libelle_exact", "produit", "quantite", "prix_unitaire_ht", "montant_ht", "poids_ou_volume_unitaire",
+                "unite_contenance", "nb_unites_par_colis", "unite_base", "quantite_base", "prix_par_unite_base",
+                "confiance", "doute", "motif_doute"),
+    "devis": ("libelle_exact", "produit", "unite_base", "prix_par_unite_base", "confiance", "doute", "motif_doute"),
+}
+
 # Les documents lus, prêts à valider (avec ou sans question sur le type)
 ETATS_LUS = ("a_valider", "type_a_confirmer")
 # Plus de 4 mois d'écart : la date du plus ancien est sans doute mal lue (même seuil que
@@ -483,6 +492,7 @@ def valider_document(base: BaseDonnees, document_id: int, reponse: str,
       « validee » est écrit EN DERNIER. Tant qu'il ne l'est pas, le boulanger
       peut revalider, et chaque étape d'avant ne refait rien si elle a déjà eu
       lieu (lignes déjà enregistrées, alertes déjà créées).
+    Chaque étape est une petite fonction nommée (relecture avec la grille de Hakim, #75).
     """
     if reponse not in ("valider", "refuser"):
         raise ValueError(f"Réponse inconnue : {reponse}")
@@ -490,24 +500,48 @@ def valider_document(base: BaseDonnees, document_id: int, reponse: str,
     if d["statut"] != "en_attente":
         raise DejaTraite()
     lu = d.get("lignes_lues") or {}
-    if reponse == "valider" and "extraction" in lu:
-        # L'écran désactive déjà « Valider » ; le serveur fait respecter la règle (autre onglet...)
-        ici = next(f for f in fiches_en_attente(base, d["boulangerie_id"]) if f["id"] == document_id)
-        if ici["attendre"]:
-            raise PlusAncienEnAttente(ici["attendre"])
     if reponse == "refuser" or "extraction" not in lu:
         # Refuser reste possible pendant la lecture ou après une erreur
         base.modifier("documents", {"statut": "refusee", "traite_le": maintenant()}, id=f"eq.{document_id}")
         return {"statut": "refusee", "nb_lignes": 0, "nb_alertes": 0}, None
+    verifier_ordre(base, d)
 
-    # Les calculs, refaits sur la lecture corrigée (l'IA a lu, le code calcule)
+    normalise, lignes = lignes_validees(lu, d["type_document"], corrections, date_document)
+    fournisseur = trouver_ou_creer_fournisseur(base, d["boulangerie_id"], normalise["fournisseur"])
+    # 1. Les prix ; 2. les alertes (factures seulement)
+    enregistrer_lignes(base, d, normalise, lignes, fournisseur)
+    alertes, facture = alertes_de_la_facture(base, d, normalise, lignes, fournisseur)
+    # 3. EN DERNIER : le document passe « validee ». Avant ce point, une
+    # coupure laisse le document « en_attente », et le boulanger peut revalider.
+    base.modifier("documents", {"statut": "validee", "traite_le": maintenant(), "fournisseur_id": fournisseur["id"],
+                                "date_document": normalise["date_document"], "corrections": corrections or None},
+                  id=f"eq.{document_id}")
+    return {"statut": "validee", "nb_lignes": len(lignes), "nb_alertes": len(alertes)}, (facture if alertes else None)
+
+
+def verifier_ordre(base: BaseDonnees, d: dict) -> None:
+    """Lève PlusAncienEnAttente si un document plus ancien du même fournisseur attend.
+
+    L'écran désactive déjà « Valider » ; le serveur fait respecter la règle (autre onglet...).
+    """
+    ici = next(f for f in fiches_en_attente(base, d["boulangerie_id"]) if f["id"] == d["id"])
+    if ici["attendre"]:
+        raise PlusAncienEnAttente(ici["attendre"])
+
+
+def lignes_validees(lu: dict, type_document: str, corrections: list[dict] | None,
+                    date_document: str | None) -> tuple[dict, list[dict]]:
+    """Les calculs, refaits sur la lecture corrigée (l'IA a lu, le code calcule).
+
+    Retourne (document normalisé, lignes à enregistrer sans les lignes ignorées).
+    """
     lignes_brutes, ignorees = appliquer_corrections(lu["extraction"], corrections)
     extraction = {**lu["extraction"], "lignes": lignes_brutes}
     # La date corrigée à la validation, sinon celle corrigée avant (corriger_date)
     date_document = date_document or lu.get("date_corrigee")
     if date_document:
         extraction["date"] = date_document
-    normalise = normaliser_document(extraction, d["type_document"], fournisseur_saisi=lu.get("fournisseur_saisi"))
+    normalise = normaliser_document(extraction, type_document, fournisseur_saisi=lu.get("fournisseur_saisi"))
     # Choix : on garde le numéro d'origine de chaque ligne (i) pour retrouver
     # sa correction, puis on retire les lignes ignorées (livraison, consigne...).
     lignes = []
@@ -517,39 +551,38 @@ def valider_document(base: BaseDonnees, document_id: int, reponse: str,
         if lignes_brutes[i].get("corrigee"):
             l["motif_doute"] = ", ".join(filter(None, [l["motif_doute"], "corrigée par le boulanger"]))
         lignes.append(l)
+    return normalise, lignes
 
-    fournisseur = trouver_ou_creer_fournisseur(base, d["boulangerie_id"], normalise["fournisseur"])
-    commun = {"boulangerie_id": d["boulangerie_id"], "document_id": document_id, "fournisseur_id": fournisseur["id"],
+
+def enregistrer_lignes(base: BaseDonnees, d: dict, normalise: dict, lignes: list[dict], fournisseur: dict) -> None:
+    """1. Les prix validés, dans lignes_facture ou lignes_devis.
+
+    Choix : si une validation précédente a été coupée après cette étape, les
+    lignes sont déjà là : on ne les ajoute pas une 2e fois (idempotence).
+    """
+    table, colonnes = TABLES_LIGNES[d["type_document"]], COLONNES_LIGNES[d["type_document"]]
+    if not lignes or base.lire(table, document_id=f"eq.{d['id']}"):
+        return
+    commun = {"boulangerie_id": d["boulangerie_id"], "document_id": d["id"], "fournisseur_id": fournisseur["id"],
               "numero_document": normalise["numero_document"], "date_document": normalise["date_document"]}
-    if d["type_document"] == "facture":
-        colonnes = ("libelle_exact", "produit", "quantite", "prix_unitaire_ht", "montant_ht", "poids_ou_volume_unitaire",
-                    "unite_contenance", "nb_unites_par_colis", "unite_base", "quantite_base", "prix_par_unite_base",
-                    "confiance", "doute", "motif_doute")
-        table = "lignes_facture"
-    else:
-        colonnes = ("libelle_exact", "produit", "unite_base", "prix_par_unite_base", "confiance", "doute", "motif_doute")
-        table = "lignes_devis"
-    # 1. Les prix. Choix : si une validation précédente a été coupée après
-    # cette étape, les lignes sont déjà là : on ne les ajoute pas une 2e fois.
-    if lignes and not base.lire(table, document_id=f"eq.{document_id}"):
-        base.ajouter(table, [{**commun, **{c: l.get(c) for c in colonnes}} for l in lignes])
+    base.ajouter(table, [{**commun, **{c: l.get(c) for c in colonnes}} for l in lignes])
 
-    # 2. Les alertes (#31) : seulement pour une facture, car un devis n'est pas
-    # un prix payé. Il sert de point de comparaison aux factures suivantes.
-    # Textes modèles tout de suite (sans IA) : creer_alertes() ne les crée
-    # qu'une fois par document, même si on revalide après une coupure.
-    alertes, facture = [], None
-    if d["type_document"] == "facture" and lignes:
-        boulangerie = boulangerie_courante(base)
-        facture = {"id": document_id, "fournisseur": fournisseur["nom"], "fournisseur_id": fournisseur["id"],
-                   "numero_document": normalise["numero_document"], "date_document": normalise["date_document"],
-                   "lignes": lignes, "boulangerie": boulangerie}
-        alertes = creer_alertes(base, boulangerie, facture, AgentRedaction(None))
 
-    # 3. EN DERNIER : le document passe « validee ». Avant ce point, une
-    # coupure laisse le document « en_attente », et le boulanger peut revalider.
-    base.modifier("documents", {"statut": "validee", "traite_le": maintenant(), "fournisseur_id": fournisseur["id"],
-                                "date_document": normalise["date_document"], "corrections": corrections or None},
-                  id=f"eq.{document_id}")
-    resultat = {"statut": "validee", "nb_lignes": len(lignes), "nb_alertes": len(alertes)}
-    return resultat, (facture if alertes else None)
+def alertes_de_la_facture(base: BaseDonnees, d: dict, normalise: dict, lignes: list[dict],
+                          fournisseur: dict) -> tuple[list[dict], dict | None]:
+    """2. Les alertes (#31) : seulement pour une facture, car un devis n'est pas un prix payé.
+
+    Le devis sert de point de comparaison aux factures suivantes. Textes modèles
+    tout de suite (sans IA) : creer_alertes() ne les crée qu'une fois par
+    document, même si on revalide après une coupure.
+    Retourne (alertes créées, facture pour la rédaction en arrière-plan).
+    """
+    if d["type_document"] != "facture" or not lignes:
+        return [], None
+    boulangerie = boulangerie_courante(base)
+    facture = {"id": d["id"], "fournisseur": fournisseur["nom"], "fournisseur_id": fournisseur["id"],
+               "numero_document": normalise["numero_document"], "date_document": normalise["date_document"],
+               "lignes": lignes, "boulangerie": boulangerie}
+    return creer_alertes(base, boulangerie, facture, AgentRedaction(None)), facture
+
+

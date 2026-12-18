@@ -38,6 +38,22 @@ def marche_du_jour() -> Marche:
     return obtenir_marche()
 
 
+# Les erreurs des règles, traduites une seule fois en réponses web (DRY, relecture #75)
+ERREURS = {
+    AlerteInconnue: (404, "Cette alerte n'existe pas."),
+    DejaDecidee: (409, "Vous avez déjà décidé pour cette alerte. Utilisez « Changer d'avis »."),
+    SansDecision: (409, "Aucune négociation n'est notée pour cette alerte."),
+}
+
+
+def traduire(erreur: Exception) -> HTTPException:
+    """Une erreur de alertes.py, en réponse web claire ; la base en panne donne 503."""
+    for type_erreur, (code, message) in ERREURS.items():
+        if isinstance(erreur, type_erreur):
+            return HTTPException(code, message)
+    return HTTPException(503, str(erreur))  # ErreurBase
+
+
 class DemandeDecision(BaseModel):
     """Ce que l'écran envoie. FastAPI refuse tout seul un choix inconnu (erreur 422)."""
 
@@ -53,7 +69,7 @@ def lire_alertes(base: BaseDonnees = Depends(base_ou_503), marche: Marche = Depe
     try:
         return donnees_alertes(base, marche=marche)
     except ErreurBase as erreur:
-        raise HTTPException(503, str(erreur)) from erreur
+        raise traduire(erreur) from erreur
 
 
 @router.post("/decisions")
@@ -61,12 +77,8 @@ def decider(demande: DemandeDecision, base: BaseDonnees = Depends(base_ou_503)) 
     """Enregistre le choix du boulanger. Rien n'est envoyé au fournisseur."""
     try:
         d = enregistrer_decision(base, demande.alerte_id, demande.choix, demande.changer)
-    except AlerteInconnue as erreur:
-        raise HTTPException(404, "Cette alerte n'existe pas.") from erreur
-    except DejaDecidee as erreur:
-        raise HTTPException(409, "Vous avez déjà décidé pour cette alerte. Utilisez « Changer d'avis ».") from erreur
-    except ErreurBase as erreur:
-        raise HTTPException(503, str(erreur)) from erreur
+    except (AlerteInconnue, DejaDecidee, ErreurBase) as erreur:
+        raise traduire(erreur) from erreur
     return {"decision_id": d["id"], "alerte_id": d["alerte_id"], "choix": d["choix"], "date": str(d["date"])[:10]}
 
 
@@ -75,10 +87,8 @@ def annuler(alerte_id: int, base: BaseDonnees = Depends(base_ou_503)) -> dict:
     """Annule la décision : l'alerte revient dans « À décider »."""
     try:
         annuler_decision(base, alerte_id)
-    except AlerteInconnue as erreur:
-        raise HTTPException(404, "Cette alerte n'existe pas.") from erreur
-    except ErreurBase as erreur:
-        raise HTTPException(503, str(erreur)) from erreur
+    except (AlerteInconnue, ErreurBase) as erreur:
+        raise traduire(erreur) from erreur
     return {"alerte_id": alerte_id, "annulee": True}
 
 
@@ -87,10 +97,6 @@ def message_envoye(alerte_id: int, base: BaseDonnees = Depends(base_ou_503)) -> 
     """Note la date d'envoi du message de négociation. Rien n'est envoyé par Mercuriale."""
     try:
         d = noter_message_envoye(base, alerte_id)
-    except AlerteInconnue as erreur:
-        raise HTTPException(404, "Cette alerte n'existe pas.") from erreur
-    except SansDecision as erreur:
-        raise HTTPException(409, "Aucune négociation n'est notée pour cette alerte.") from erreur
-    except ErreurBase as erreur:
-        raise HTTPException(503, str(erreur)) from erreur
+    except (AlerteInconnue, SansDecision, ErreurBase) as erreur:
+        raise traduire(erreur) from erreur
     return {"alerte_id": alerte_id, "message_envoye_le": d["message_envoye_le"]}
