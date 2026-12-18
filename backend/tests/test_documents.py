@@ -176,6 +176,26 @@ class TestImportDocuments(unittest.TestCase):
         self.assertIn("corrigée par le boulanger", ligne["motif_doute"])
 
 
+class Limitee(Exception):
+    """Imite une limite de débit de Gemini (429 RESOURCE_EXHAUSTED)."""
+
+    code = 429
+
+
+class ClientLimite(FauxClient):
+    """Faux client bloqué par une limite de débit un certain nombre de fois, puis qui répond."""
+
+    def __init__(self, nb_refus: int, message: str, *reponses: str):
+        super().__init__(*reponses)
+        self.nb_refus, self.message = nb_refus, message
+
+    def envoyer(self, *args, **kwargs):
+        if self.nb_refus:
+            self.nb_refus -= 1
+            raise Limitee(self.message)
+        return super().envoyer(*args, **kwargs)
+
+
 class TestLectureSaturee(unittest.TestCase):
     """L'IA saturée (503) : on relance, puis on prévient le boulanger."""
 
@@ -189,6 +209,16 @@ class TestLectureSaturee(unittest.TestCase):
     def test_relance_apres_saturation(self):
         """Deux refus 503, puis la lecture passe au troisième essai."""
         self.assertEqual(self.lire(ClientSature(2, reponse()))["etat"], "a_valider")
+
+    def test_relance_apres_limite_par_minute(self):
+        """429 par minute (envoi groupé rapide) : on relance comme pour une saturation."""
+        self.assertEqual(self.lire(ClientLimite(2, "429 RESOURCE_EXHAUSTED PerMinute", reponse()))["etat"], "a_valider")
+
+    def test_limite_par_jour_pas_de_relance(self):
+        """429 par jour : relancer ne servirait à rien avant minuit (Pacifique), on prévient tout de suite."""
+        client = ClientLimite(1, "429 RESOURCE_EXHAUSTED GenerateRequestsPerDayPerProjectPerModel", reponse())
+        self.assertEqual(self.lire(client)["etat"], "erreur")
+        self.assertEqual(client.nb_refus, 0)  # un seul appel, pas de relance
 
     def test_abandon_avec_message(self):
         """Toujours saturée : la lecture s'arrête avec un message clair, sans planter."""

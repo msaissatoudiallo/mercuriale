@@ -71,9 +71,15 @@ class TestModelesDeSecours(unittest.TestCase):
         with self.assertRaises(ErreurGoogle):
             client.envoyer("s", "c", 0)
 
-    def test_quota_pas_de_secours(self):
-        """429 (quota) : même erreur partout, on n'use pas le quota du secours."""
+    def test_limite_429_secours(self):
+        """429 (limite de débit) : le secours a sa propre limite, il lit (mesure du 18/12)."""
         client = client_avec({"gemini-3.6-flash": ErreurGoogle(429), "gemini-3.8-flash": "{}"})
+        self.assertEqual(client.envoyer("s", "c", 0), "{}")
+        self.assertEqual(client.client.models.appels, ["gemini-3.6-flash", "gemini-3.8-flash"])
+
+    def test_cle_refusee_pas_de_secours(self):
+        """403 (clé refusée) : même erreur partout, on n'essaie pas les autres modèles."""
+        client = client_avec({"gemini-3.6-flash": ErreurGoogle(403), "gemini-3.8-flash": "{}"})
         with self.assertRaises(ErreurGoogle):
             client.envoyer("s", "c", 0)
         self.assertEqual(client.client.models.appels, ["gemini-3.6-flash"])

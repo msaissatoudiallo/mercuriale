@@ -38,10 +38,10 @@ from calculs import est_doublon, normaliser_document, sans_accent
 
 journal = logging.getLogger(__name__)
 
-# Attentes avant de relancer une lecture refusée par une API saturée (503).
-# Choix : 30 s puis 2 min, car Google précise que ces pics sont « usually
-# temporary ». Pas de relance sur une erreur de quota (429) : le quota du jour
-# ne revient pas en quelques minutes.
+# Attentes avant de relancer une lecture refusée par une API saturée (503) ou
+# limitée (429 par minute). Choix : 30 s puis 2 min, car Google précise que les
+# pics de demande sont « usually temporary », et une limite par minute est
+# levée en moins d'une minute (mesure du 18/12 : de nouveau disponible 2 min après).
 RELANCES_SECONDES = (30, 120)
 CODES_SATURATION = (500, 503)
 
@@ -121,6 +121,21 @@ def est_saturation(erreur: Exception) -> bool:
     return code in CODES_SATURATION or "UNAVAILABLE" in str(erreur)
 
 
+def est_limite_passagere(erreur: Exception) -> bool:
+    """Vrai si l'IA a refusé à cause d'une limite de débit qui va se lever (429 par minute).
+
+    Ajout (mesure du 18/12) : avec gemini-3.5-flash-lite, qui lit en 2 s, 15
+    lectures en 30 s ont déclenché des 429, levés 2 minutes plus tard. Un envoi
+    groupé peut donc les rencontrer : on relance, comme pour une saturation.
+    Choix : la doc de Google ne dit pas comment distinguer une limite par
+    minute d'une limite par jour. On relance donc tout 429, sauf si le message
+    parle d'une limite par jour (« PerDay ») : celle-ci ne se lève qu'à minuit,
+    heure du Pacifique (doc « Rate limits »), relancer ne servirait à rien.
+    """
+    code = getattr(erreur, "code", None) or getattr(erreur, "status_code", None)
+    return code == 429 and "PerDay" not in str(erreur)
+
+
 def lire_avec_relances(agent: AgentLecture, contenu: bytes, type_annonce: str, fournisseur_saisi: str | None,
                        produits_connus: list[str], attentes=RELANCES_SECONDES) -> dict:
     """Lit le document, et relance plus tard si l'IA est saturée.
@@ -132,9 +147,9 @@ def lire_avec_relances(agent: AgentLecture, contenu: bytes, type_annonce: str, f
         try:
             return agent.lire(contenu, type_annonce, fournisseur_saisi, produits_connus)
         except Exception as erreur:  # chaque fournisseur d'IA a ses propres erreurs
-            if attente is None or not est_saturation(erreur):
+            if attente is None or not (est_saturation(erreur) or est_limite_passagere(erreur)):
                 raise
-            journal.warning("IA saturée, nouvel essai dans %s s.", attente)
+            journal.warning("IA saturée ou limitée, nouvel essai dans %s s.", attente)
             time.sleep(attente)
     raise AssertionError("inaccessible")  # la boucle rend ou lève toujours
 

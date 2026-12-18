@@ -20,8 +20,13 @@ journal = logging.getLogger(__name__)
 # Résolutions d'image acceptées par Gemini (doc « Media resolution »)
 RESOLUTIONS = ("low", "medium", "high")
 
-# Codes d'une API saturée (« This model is currently experiencing high demand »)
-CODES_SATURATION = (500, 503)
+# Erreurs pour lesquelles un AUTRE modèle peut répondre :
+# - 500 et 503 : modèle saturé (« This model is currently experiencing high demand ») ;
+# - 429 : limite de débit atteinte. Ajout (mesure du 18/12) : les limites
+#   varient selon le modèle (doc Google « Rate limits », lue le 18/12) et,
+#   pendant la mesure, gemini-3.6-flash lisait sans erreur pendant que
+#   gemini-3.5-flash-lite était bloqué en 429. Le secours a donc sa propre limite.
+CODES_SECOURS = (429, 500, 503)
 
 
 class ClientGemini(ClientIA):
@@ -64,26 +69,30 @@ class ClientGemini(ClientIA):
         )
 
     @staticmethod
-    def est_saturation(erreur: Exception) -> bool:
-        """Vrai si Google refuse parce que le modèle est saturé (pas une erreur de clé ou de quota)."""
-        return getattr(erreur, "code", None) in CODES_SATURATION
+    def autre_modele_possible(erreur: Exception) -> bool:
+        """Vrai si un autre modèle peut répondre : saturation ou limite de débit (voir CODES_SECOURS).
+
+        Une erreur de clé (400, 403) serait la même partout : pas de secours.
+        """
+        return getattr(erreur, "code", None) in CODES_SECOURS
 
     def envoyer(self, systeme: str, consigne: str, temperature: float,
                 fichier: bytes | None = None, type_mime: str | None = None) -> str:
-        """Envoie la demande au modèle principal, puis aux modèles de secours s'il est saturé.
+        """Envoie la demande au modèle principal, puis aux modèles de secours s'il est saturé ou limité.
 
-        Choix : on ne passe au suivant QUE sur une saturation. Une erreur de
-        clé (403) ou de quota (429) serait la même sur tous les modèles : on
-        la fait remonter tout de suite, sans user le quota des autres.
+        Choix : on ne passe au suivant que sur une saturation (500, 503) ou une
+        limite de débit (429), propres à chaque modèle. Une erreur de clé
+        serait la même sur tous les modèles : on la fait remonter tout de suite.
         """
         modeles = [self.modele, *self.modeles_secours]
         for rang, modele in enumerate(modeles):
             try:
                 texte = self._appeler(modele, systeme, consigne, temperature, fichier, type_mime)
             except Exception as erreur:  # chaque version de la bibliothèque a ses classes d'erreur
-                if rang == len(modeles) - 1 or not self.est_saturation(erreur):
+                if rang == len(modeles) - 1 or not self.autre_modele_possible(erreur):
                     raise
-                journal.warning("%s saturé, essai avec %s.", modele, modeles[rang + 1])
+                journal.warning("%s indisponible (code %s), essai avec %s.",
+                                modele, getattr(erreur, "code", "?"), modeles[rang + 1])
                 continue
             self.modele_utilise = modele
             return texte
