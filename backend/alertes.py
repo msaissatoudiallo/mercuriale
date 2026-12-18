@@ -60,6 +60,20 @@ def boulangerie_courante(base: BaseDonnees) -> dict:
     return trouvees[0]
 
 
+def lignes_avec_fournisseur(base: BaseDonnees, table: str, boulangerie_id: str, fournisseurs: dict) -> list[dict]:
+    """Les lignes de facture ou de devis de la boulangerie, avec le nom de leur fournisseur.
+
+    Les lignes n'ont que fournisseur_id ; les calculs et les écrans ont aussi
+    besoin du nom. Sert aux alertes et à l'écran Mes prix (#58).
+
+    Paramètres :
+        table : « lignes_facture » ou « lignes_devis ».
+        fournisseurs : {id: ligne de la table fournisseurs}.
+    """
+    lignes = base.lire(table, boulangerie_id=f"eq.{boulangerie_id}", order="date_document.desc", limit=LIMITE_LIGNES)
+    return [{**ligne, "fournisseur": fournisseurs.get(ligne["fournisseur_id"], {}).get("nom")} for ligne in lignes]
+
+
 # ---------- 1. Créer les alertes d'une facture validée ----------
 
 def _calculer(base: BaseDonnees, boulangerie: dict, document: dict) -> tuple[list[dict], dict]:
@@ -68,15 +82,10 @@ def _calculer(base: BaseDonnees, boulangerie: dict, document: dict) -> tuple[lis
     Ajout #19 (Melvyn) : sorti de creer_alertes(), sans rien changer au calcul,
     pour que rediger_alertes() refasse exactement le même calcul en arrière-plan.
     """
-    ici = f"eq.{boulangerie['id']}"
-    fournisseurs = {f["id"]: f for f in base.lire("fournisseurs", boulangerie_id=ici)}
-
-    def lire_lignes(table: str) -> list[dict]:
-        """Les lignes n'ont que fournisseur_id ; les calculs ont aussi besoin du nom."""
-        lignes = base.lire(table, boulangerie_id=ici, order="date_document.desc", limit=LIMITE_LIGNES)
-        return [{**ligne, "fournisseur": fournisseurs.get(ligne["fournisseur_id"], {}).get("nom")} for ligne in lignes]
-
-    calculees = calculer_alertes(document, lire_lignes("lignes_facture"), lire_lignes("lignes_devis"))
+    fournisseurs = {f["id"]: f for f in base.lire("fournisseurs", boulangerie_id=f"eq.{boulangerie['id']}")}
+    calculees = calculer_alertes(document,
+                                 lignes_avec_fournisseur(base, "lignes_facture", boulangerie["id"], fournisseurs),
+                                 lignes_avec_fournisseur(base, "lignes_devis", boulangerie["id"], fournisseurs))
     contacts = {identifiant: f.get("contact") for identifiant, f in fournisseurs.items()}
     return calculees, contacts
 

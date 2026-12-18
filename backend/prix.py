@@ -10,7 +10,7 @@ Choix : un fichier à part, sans toucher à la base dans le calcul
 
 from datetime import date, timedelta
 
-from alertes import LIMITE_LIGNES, boulangerie_courante
+from alertes import boulangerie_courante, lignes_avec_fournisseur
 from base_donnees import BaseDonnees
 from calculs import FENETRE_JOURS, arrondi_js, lire_date, meme_fournisseur, meme_produit, nombre
 
@@ -22,16 +22,20 @@ def est_utilisable(ligne: dict) -> bool:
 
 
 def devis_valables(lignes_devis: list[dict], aujourd_hui: date) -> list[dict]:
-    """Les devis qu'on peut comparer : 30 jours au plus, pas expirés, pas en promo.
+    """Les devis qu'on peut comparer aujourd'hui, hors promo.
 
-    Une promo est temporaire : elle ne se compare pas à un prix habituel (#29).
+    Un devis est valable jusqu'à sa date de fin de validité, si elle est écrite
+    (un catalogue peut valoir 3 mois, remarque de Jane sur la PR #59). Sinon,
+    30 jours après sa date, comme la règle des CMO. Une promo est temporaire :
+    elle ne se compare pas à un prix habituel (#29).
     """
     valables = []
     for d in lignes_devis:
-        fin_validite = lire_date(d.get("date_fin_validite"))
-        if (est_utilisable(d) and lire_date(d["date_document"]) >= aujourd_hui - timedelta(days=FENETRE_JOURS)
-                and (fin_validite is None or fin_validite >= aujourd_hui)
-                and d.get("type_prix") != "promo"):
+        if not est_utilisable(d) or d.get("type_prix") == "promo":
+            continue
+        fin_validite = (lire_date(d.get("date_fin_validite"))
+                        or lire_date(d["date_document"]) + timedelta(days=FENETRE_JOURS))
+        if fin_validite >= aujourd_hui:
             valables.append(d)
     return valables
 
@@ -71,14 +75,14 @@ def prix_par_produit(lignes_facture: list[dict], lignes_devis: list[dict], aujou
         prix_ailleurs = arrondi_js(nombre(ailleurs["prix_par_unite_base"]), 2) if ailleurs else None
         fiches.append({
             "produit": dernier["produit"],
-            "fournisseur": dernier.get("fournisseur"),
+            "fournisseur": dernier.get("fournisseur") or "Fournisseur inconnu",
             "unite": dernier.get("unite_base"),
             "prix": arrondi_js(prix, 2),
             "date": lire_date(dernier["date_document"]).isoformat(),
             # None = premier achat chez ce fournisseur : l'écran affiche « 1er prix »
             "variation_pct": arrondi_js((prix - ancien) / ancien * 100, 1) if ancien else None,
             # Choix : on compare les prix arrondis, ceux que le boulanger voit
-            "moins_cher": ({"fournisseur": ailleurs.get("fournisseur"), "prix": prix_ailleurs}
+            "moins_cher": ({"fournisseur": ailleurs.get("fournisseur") or "Fournisseur inconnu", "prix": prix_ailleurs}
                            if ailleurs and prix_ailleurs < arrondi_js(prix, 2) else None),
             # La comparaison INSEE n'est pas encore branchée : l'écran affiche « - »
             "marche_france": None,
@@ -88,13 +92,8 @@ def prix_par_produit(lignes_facture: list[dict], lignes_devis: list[dict], aujou
 
 def donnees_prix(base: BaseDonnees, aujourd_hui: date | None = None) -> dict:
     """Lit la base et prépare l'écran Mes prix. Cette fonction n'écrit rien."""
-    ici = f"eq.{boulangerie_courante(base)['id']}"
-    noms = {f["id"]: f["nom"] for f in base.lire("fournisseurs", boulangerie_id=ici)}
-
-    def lire_lignes(table: str) -> list[dict]:
-        """Les lignes n'ont que fournisseur_id ; l'écran a besoin du nom."""
-        lignes = base.lire(table, boulangerie_id=ici, order="date_document.desc", limit=LIMITE_LIGNES)
-        return [{**l, "fournisseur": noms.get(l["fournisseur_id"], "Fournisseur inconnu")} for l in lignes]
-
-    return {"prix": prix_par_produit(lire_lignes("lignes_facture"), lire_lignes("lignes_devis"),
+    ici = boulangerie_courante(base)["id"]
+    fournisseurs = {f["id"]: f for f in base.lire("fournisseurs", boulangerie_id=f"eq.{ici}")}
+    return {"prix": prix_par_produit(lignes_avec_fournisseur(base, "lignes_facture", ici, fournisseurs),
+                                     lignes_avec_fournisseur(base, "lignes_devis", ici, fournisseurs),
                                      aujourd_hui or date.today())}
