@@ -84,6 +84,15 @@ class BaseDonnees:
         return self._appeler("PATCH", table, json=valeurs, params=filtres,
                              headers={"Prefer": "return=representation"})
 
+    def supprimer(self, table: str, **filtres: str) -> list[dict]:
+        """Supprime les lignes qui correspondent aux filtres, et rend celles supprimées.
+
+        Choix : sans filtre, on refuse, car toute la table serait vidée.
+        """
+        if not filtres:
+            raise ValueError("Un filtre est obligatoire pour supprimer.")
+        return self._appeler("DELETE", table, params=filtres, headers={"Prefer": "return=representation"})
+
 
 _base: BaseDonnees | None = None
 

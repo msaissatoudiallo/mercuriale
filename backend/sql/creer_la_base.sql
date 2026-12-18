@@ -166,10 +166,14 @@ create table if not exists public.decisions (
   fournisseur text,
   choix text not null check (choix in ('Négocier', 'Changer de fournisseur', 'Garder')),
   date date not null default current_date,
-  modifie_le timestamptz
+  modifie_le timestamptz,
+  message_envoye_le timestamptz
 );
 create unique index if not exists decisions_une_par_alerte
   on public.decisions (alerte_id);
+-- Ajout du 18/12 (#31) : date d'envoi du message de négociation, par le
+-- boulanger. Sans effet si la colonne existe déjà (base créée après cet ajout).
+alter table public.decisions add column if not exists message_envoye_le timestamptz;
 
 
 -- 8. Cache du marché (INSEE, BCE), commun à toutes les boulangeries
