@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 
 from alertes import AlerteInconnue, DejaDecidee, donnees_alertes, enregistrer_decision
 from base_donnees import BaseDonnees, ErreurBase, obtenir_base
+from marche import Marche, obtenir_marche
 
 router = APIRouter(tags=["Alertes et décisions"])
 
@@ -26,6 +27,11 @@ def base_ou_503() -> BaseDonnees:
         raise HTTPException(503, str(erreur)) from erreur
 
 
+def marche_du_jour() -> Marche:
+    """Le marché INSEE (#64), gardé une journée. Remplacé dans les tests, pour tourner sans internet."""
+    return obtenir_marche()
+
+
 class DemandeDecision(BaseModel):
     """Ce que l'écran envoie. FastAPI refuse tout seul un choix inconnu (erreur 422)."""
 
@@ -36,10 +42,10 @@ class DemandeDecision(BaseModel):
 
 
 @router.get("/alertes")
-def lire_alertes(base: BaseDonnees = Depends(base_ou_503)) -> dict:
-    """Les alertes à décider, les hausses de la semaine et les dernières décisions."""
+def lire_alertes(base: BaseDonnees = Depends(base_ou_503), marche: Marche = Depends(marche_du_jour)) -> dict:
+    """Les alertes à décider, les hausses de la semaine et les dernières décisions, avec le marché."""
     try:
-        return donnees_alertes(base)
+        return donnees_alertes(base, marche=marche)
     except ErreurBase as erreur:
         raise HTTPException(503, str(erreur)) from erreur
 

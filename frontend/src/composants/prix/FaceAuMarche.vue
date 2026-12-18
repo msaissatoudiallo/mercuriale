@@ -59,7 +59,7 @@ const verdict = computed(() => {
   else if (m.value <= -2) res = { ton: 'ambre', texte: 'Le marché baisse, pas votre prix' }
   else if (m.value >= 2) res = { ton: 'baisse', texte: 'Stable chez vous alors que le marché monte' }
   else res = { ton: 'neutre', texte: 'Stable, comme le marché' }
-  if (props.prix.marche_france.approximatif) res.texte += ' (indice alimentaire général)'
+  if (props.prix.marche_france.approximatif) res.texte += ' (indice approché)'
   return res
 })
 

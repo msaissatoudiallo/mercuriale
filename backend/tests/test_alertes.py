@@ -19,7 +19,8 @@ from agents.agent_redaction import AgentRedaction, est_fiable
 from alertes import creer_alertes, donnees_alertes
 from base_donnees import BaseDonnees
 from main import app
-from routes_alertes import base_ou_503
+from marche import Marche
+from routes_alertes import base_ou_503, marche_du_jour
 
 MAINTENANT = datetime(2026, 11, 15, 8, 0, tzinfo=timezone.utc)
 CREE_LE = "2026-11-14T10:00:00+00:00"
@@ -221,6 +222,8 @@ class TestRoutes(unittest.TestCase):
     def setUp(self):
         self.supabase, self.base, _ = creer()
         app.dependency_overrides[base_ou_503] = lambda: self.base
+        # Jamais internet dans les tests : le marché INSEE est vide ici (testé dans test_marche.py)
+        app.dependency_overrides[marche_du_jour] = lambda: Marche({})
         self.addCleanup(app.dependency_overrides.clear)
         self.web = TestClient(app)
 
