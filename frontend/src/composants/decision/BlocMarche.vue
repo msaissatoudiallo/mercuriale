@@ -59,7 +59,8 @@ const verdict = computed(() => {
   const am = m.value.amont
   if (am && Number(am.evolution_3_mois) >= 5) phrases.push('Attention : le ' + am.indice.toLowerCase() + ' a pris ' + signe(am.evolution_3_mois) + ' en 3 mois (' + signe(am.evolution_1_an) + ' sur un an). Le prix ' + m.value.de + " suit en général avec quelques mois de retard : d'autres hausses sont probables.")
   else if (am && Number(am.evolution_1_an) <= -5) phrases.push('Côté matière première, le ' + am.indice.toLowerCase() + ' est à ' + signe(am.evolution_1_an) + ' sur un an : rien ne pousse le prix ' + m.value.de + ' vers le haut.')
-  if (m.value.approximatif) phrases.push("Pas d'indice précis pour ce produit : la comparaison se fait avec l'ensemble des produits alimentaires.")
+  // Indice plus large que le produit (ensemble de l'alimentaire, levure et sel...) : on le dit (#64)
+  if (m.value.approximatif) phrases.push("Pas d'indice précis pour ce produit : la comparaison se fait avec l'indice le plus proche (" + m.value.indice.toLowerCase() + ').')
   return phrases.join(' ')
 })
 
@@ -81,7 +82,7 @@ const puces = computed(() => [
 
 const source = computed(() => {
   const a = props.alerte
-  return (r.value ? 'Prix « au rythme du marché » : votre ancien prix (' + prixU(a.ancien_prix, a.unite) + ' ' + moisDe(a.date_ancien_prix) + ") × l'évolution de l'indice. " : '') + 'Source : ' + m.value.source + '. Publié avec environ deux mois de retard.'
+  return (r.value ? 'Prix « au rythme du marché » : votre ancien prix (' + prixU(a.ancien_prix, a.unite) + ' ' + moisDe(a.date_ancien_prix) + ") × l'évolution de l'indice. " : '') + 'Source : ' + m.value.source + '. Publié avec un à deux mois de retard.'
 })
 
 // Le détail reste ouvert ou fermé d'un affichage à l'autre (comme la démo)

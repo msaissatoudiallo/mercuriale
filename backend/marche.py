@@ -9,7 +9,8 @@ Les données : séries INSEE publiques et gratuites, sans clé (« Banque de
 données macroéconomiques », format SDMX). Elles changent une fois par mois :
 le serveur les garde en mémoire une journée, pour ne pas appeler l'INSEE à
 chaque ouverture des écrans. Si l'INSEE ne répond pas, l'application marche
-quand même : les écrans cachent le bloc du marché.
+quand même : les écrans cachent le bloc du marché, et l'INSEE n'est redemandée
+que 5 minutes plus tard (sinon chaque écran attendrait la fin du délai).
 
 Choix (KISS) : on ne reprend pas les cours mondiaux en dollars des CMO (cacao,
 sucre), qui demandent aussi le taux de change de la BCE.
@@ -30,6 +31,8 @@ ADRESSE_INSEE = "https://bdm.insee.fr/series/sdmx/data/SERIES_BDM/"
 DELAI_SECONDES = 10
 # Une journée : l'INSEE publie une fois par mois, inutile de redemander plus souvent
 DUREE_CACHE_SECONDES = 24 * 3600
+# INSEE en panne : on attend 5 minutes avant de redemander (remarque de Jane sur la PR #66)
+DUREE_CACHE_PANNE_SECONDES = 5 * 60
 # 13 mois suffisent pour l'évolution sur un an
 NB_MOIS = 13
 
@@ -43,6 +46,8 @@ MOIS = ("janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août
 
 # Les familles de produits, avec leur série INSEE (identifiant « idbank »), repris des CMO.
 # mots : un produit appartient à la famille si l'un de ces mots (ou groupe de mots) est dans son nom.
+# approximatif : l'indice INSEE est plus large que la famille (« conserves de fruits » pour les fruits
+# secs, « autres produits alimentaires » pour la levure et le sel) ; l'écran le signale.
 CATALOGUE = (
     {"cle": "viennoiserie", "id": "010763732", "libelle": "Viennoiseries et pâtisseries", "de": "des viennoiseries",
      "type": "production", "mots": ("croissant", "croissants", "viennoiserie", "viennoiseries", "brioche",
@@ -73,7 +78,8 @@ CATALOGUE = (
     {"cle": "puree", "id": "010763682", "libelle": "Purées et compotes de fruits", "de": "des purées de fruits",
      "type": "production", "mots": ("puree", "compote", "coulis", "fourrage")},
     {"cle": "fruits_secs", "id": "010763679", "libelle": "Fruits secs et fruits préparés", "de": "des fruits secs",
-     "type": "production", "mots": ("amande", "amandes", "noisette", "noisettes", "noix", "pistache", "pistaches",
+     "type": "production", "approximatif": True,
+     "mots": ("amande", "amandes", "noisette", "noisettes", "noix", "pistache", "pistaches",
                                     "raisins", "confits", "coco", "pecan", "cajou")},
     {"cle": "pommes", "id": "000641367", "libelle": "Pommes", "de": "des pommes", "type": "magasin",
      "mots": ("pomme", "pommes")},
@@ -85,7 +91,8 @@ CATALOGUE = (
      "mots": ("fraise", "fraises", "framboise", "framboises", "abricot", "abricots", "myrtille", "myrtilles",
               "cerise", "cerises", "peche", "peches", "fruits", "fruit", "rhubarbe", "mangue")},
     {"cle": "ingredients", "id": "010763751", "libelle": "Levure, sel, arômes, graines", "de": "de ces ingrédients",
-     "type": "production", "mots": ("levure", "ameliorant", "sel", "vanille", "arome", "epice", "epices", "cannelle",
+     "type": "production", "approximatif": True,
+     "mots": ("levure", "ameliorant", "sel", "vanille", "arome", "epice", "epices", "cannelle",
                                     "gelatine", "pectine", "agar", "colorant", "bicarbonate", "levain", "graines",
                                     "sesame", "pavot", "lin")},
     {"cle": "amidon", "id": "010763728", "libelle": "Amidon et fécules", "de": "de l'amidon", "type": "production",
@@ -97,7 +104,7 @@ CATALOGUE = (
 )
 # Sans famille reconnue : l'ensemble des produits alimentaires, signalé comme approximatif
 ENSEMBLE = {"cle": "ensemble", "id": "010763627", "libelle": "Produits alimentaires (ensemble)",
-            "de": "des produits alimentaires", "type": "production", "mots": ()}
+            "de": "des produits alimentaires", "type": "production", "mots": (), "approximatif": True}
 # La matière première qui fait bouger le prix quelques mois plus tard
 AMONT = {
     "ble": {"id": "010776600", "libelle": "Blé tendre", "type": "agricole"},
@@ -171,7 +178,7 @@ class Marche:
         return next((c for c in CATALOGUE
                      if any(set(groupe.split(" ")) <= mots for groupe in c["mots"])), None)
 
-    def fiche(self, famille: dict, approximatif: bool = False) -> dict | None:
+    def fiche(self, famille: dict) -> dict | None:
         """Le bloc « Marché français » d'une famille, dans la forme des écrans (#21). None sans données."""
         serie = self.series.get(famille["id"])
         if serie is None:
@@ -188,7 +195,7 @@ class Marche:
             "evolution_1_an": serie.evolution(12),
             "tendance": tendance(serie.evolution(3)),
             "source": SOURCES[famille["type"]],
-            "approximatif": approximatif,
+            "approximatif": famille.get("approximatif", False),
             # Seuls les prix en magasin sont de vrais prix au kilo ; les autres sont des indices
             "prix_kg": arrondi_js(serie.valeur, 2) if famille["type"] == "magasin" else None,
             "amont": {"indice": amont["libelle"], "mois": serie_amont.mois,
@@ -200,16 +207,16 @@ class Marche:
 
     def pour_produit(self, produit: str) -> dict | None:
         """Le marché d'un produit : sa famille, sinon l'ensemble de l'alimentaire (approximatif)."""
-        famille = self.famille(produit)
-        return self.fiche(famille) if famille else self.fiche(ENSEMBLE, approximatif=True)
+        return self.fiche(self.famille(produit) or ENSEMBLE)
 
     @staticmethod
     def au_rythme(alerte: dict, marche: dict | None) -> dict | None:
         """Le prix « au rythme du marché » : l'ancien prix, augmenté comme l'indice sur une durée comparable.
 
         Repris de auRythmeDuMarche() des CMO. La durée est l'écart entre les deux
-        factures, arrondi au mois (de 1 à 12) ; l'INSEE publie avec environ deux
-        mois de retard, on compare donc aux derniers mois connus.
+        factures, arrondi au mois (de 1 à 12) ; l'INSEE publie avec un à deux mois
+        de retard (le mois suivant pour l'industrie, environ deux mois pour
+        l'agriculture), on compare donc aux derniers mois connus.
         """
         ancien = nombre(alerte.get("ancien_prix"))
         if not marche or not ancien or not alerte.get("date_ancien_prix") or not alerte.get("date_document"):
@@ -269,8 +276,13 @@ _cache: tuple[float, Marche] | None = None
 
 
 def obtenir_marche() -> Marche:
-    """Le marché, gardé en mémoire une journée. Un marché vide est redemandé à l'appel suivant."""
+    """Le marché, gardé en mémoire une journée ; s'il est vide (INSEE en panne), 5 minutes seulement."""
     global _cache
-    if _cache is None or not _cache[1].series or time.monotonic() - _cache[0] > DUREE_CACHE_SECONDES:
+    if _cache is None or time.monotonic() - _cache[0] > duree_cache(_cache[1]):
         _cache = (time.monotonic(), telecharger())
     return _cache[1]
+
+
+def duree_cache(marche: Marche) -> int:
+    """Combien de secondes garder ce marché : une journée, ou 5 minutes s'il est vide."""
+    return DUREE_CACHE_SECONDES if marche.series else DUREE_CACHE_PANNE_SECONDES

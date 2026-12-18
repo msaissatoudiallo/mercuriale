@@ -13,7 +13,8 @@ from fastapi.testclient import TestClient
 
 from alertes import donnees_alertes
 from main import app
-from marche import ENSEMBLE, Marche, mois_avant, telecharger
+from marche import (DUREE_CACHE_PANNE_SECONDES, DUREE_CACHE_SECONDES, ENSEMBLE, Marche, duree_cache, mois_avant,
+                    telecharger)
 from prix import donnees_prix
 from routes_alertes import base_ou_503, marche_du_jour
 # « tests.test_... » : marche avec unittest et avec pytest (remarque de Jane sur la PR #59)
@@ -79,6 +80,11 @@ class TestMarche(unittest.TestCase):
         fiche = self.marche.pour_produit("Article divers")
         self.assertEqual((fiche["indice"], fiche["approximatif"]), ("Produits alimentaires (ensemble)", True))
 
+    def test_indices_approches(self):
+        """Fruits secs, levure et sel : l'indice INSEE est plus large que la famille, c'est signalé."""
+        approches = [Marche.famille(n).get("approximatif", False) for n in ("Amandes effilées", "Levure", "Beurre")]
+        self.assertEqual(approches, [True, True, False])
+
     def test_famille_sans_donnees(self):
         """Farine absente de la réponse : pas de bloc, plutôt qu'un chiffre faux."""
         self.assertIsNone(self.marche.pour_produit("Farine T65"))
@@ -116,6 +122,11 @@ class TestTelechargement(unittest.TestCase):
         for reponse in (httpx.Response(500), httpx.Response(503, text="maintenance")):
             transport = httpx.MockTransport(lambda demande, r=reponse: r)
             self.assertEqual(telecharger(transport).series, {})
+
+    def test_duree_du_cache(self):
+        """INSEE en panne : redemandée après 5 minutes, pas à chaque écran (remarque de Jane, PR #66)."""
+        self.assertEqual((duree_cache(Marche({})), duree_cache(Marche.depuis_xml(REPONSE_INSEE))),
+                         (DUREE_CACHE_PANNE_SECONDES, DUREE_CACHE_SECONDES))
 
     def test_insee_injoignable(self):
         def coupure(demande):
