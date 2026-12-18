@@ -296,7 +296,8 @@ def fiche_document(d: dict, heure: datetime | None = None) -> dict:
     if "erreur" in lu:
         return {**fiche, "etat": "erreur", "message": lu["erreur"]}
 
-    normalise = normaliser_document(lu["extraction"], d["type_document"], fournisseur_saisi=lu.get("fournisseur_saisi"))
+    normalise = normaliser_document(avec_date_corrigee(lu), d["type_document"],
+                                    fournisseur_saisi=lu.get("fournisseur_saisi"))
     fiche.update({
         "fournisseur": normalise["fournisseur"],
         "numero_document": normalise["numero_document"],
@@ -379,6 +380,31 @@ def changer_type(base: BaseDonnees, document_id: int, nouveau_type: str) -> dict
     normalise = normaliser_document(lu["extraction"], nouveau_type, fournisseur_saisi=lu.get("fournisseur_saisi"))
     modifie = base.modifier("documents", {"type_document": nouveau_type, "lignes_lues": lu,
                                           "nb_doutes": normalise["nb_doutes"]}, id=f"eq.{document_id}")
+    return fiche_document(modifie[0])
+
+
+def avec_date_corrigee(lu: dict) -> dict:
+    """La lecture de l'IA, avec la date corrigée par le boulanger s'il l'a changée."""
+    if lu.get("date_corrigee"):
+        return {**lu["extraction"], "date": lu["date_corrigee"]}
+    return lu["extraction"]
+
+
+def corriger_date(base: BaseDonnees, document_id: int, nouvelle_date: date) -> dict:
+    """Le boulanger corrige la date avant de valider : elle est enregistrée tout de suite.
+
+    Remarque de Jane (PR #68) : la règle « attendre » comparait les dates lues
+    par l'IA. Une date mal lue pouvait bloquer une autre facture à tort, ou
+    faire valider dans le désordre. Avec la date corrigée enregistrée, l'ordre
+    est recalculé aussitôt. Sans relecture : aucun appel à l'IA.
+    """
+    d = document_de_la_boulangerie(base, document_id)
+    lu = d.get("lignes_lues") or {}
+    if d["statut"] != "en_attente" or "extraction" not in lu:
+        raise DejaTraite()
+    iso = nouvelle_date.isoformat()
+    modifie = base.modifier("documents", {"date_document": iso, "lignes_lues": {**lu, "date_corrigee": iso}},
+                            id=f"eq.{document_id}")
     return fiche_document(modifie[0])
 
 
@@ -466,6 +492,8 @@ def valider_document(base: BaseDonnees, document_id: int, reponse: str,
     # Les calculs, refaits sur la lecture corrigée (l'IA a lu, le code calcule)
     lignes_brutes, ignorees = appliquer_corrections(lu["extraction"], corrections)
     extraction = {**lu["extraction"], "lignes": lignes_brutes}
+    # La date corrigée à la validation, sinon celle corrigée avant (corriger_date)
+    date_document = date_document or lu.get("date_corrigee")
     if date_document:
         extraction["date"] = date_document
     normalise = normaliser_document(extraction, d["type_document"], fournisseur_saisi=lu.get("fournisseur_saisi"))

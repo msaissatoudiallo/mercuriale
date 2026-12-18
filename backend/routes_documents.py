@@ -18,6 +18,7 @@ une dépendance de plus (python-multipart), pour un seul fichier par envoi.
 """
 
 import logging
+from datetime import date
 from typing import Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
@@ -59,6 +60,12 @@ def client_ia_ou_503(client=Depends(client_ia_ou_none)):
     if client is None:
         raise HTTPException(503, "La lecture des documents n'est pas encore réglée sur le serveur (clé de l'IA).")
     return client
+
+
+class DemandeDate(BaseModel):
+    """La date imprimée sur le document, corrigée par le boulanger (AAAA-MM-JJ, sinon erreur 422)."""
+
+    date_document: date
 
 
 class DemandeType(BaseModel):
@@ -126,6 +133,15 @@ def suivre(document_id: int, base: BaseDonnees = Depends(base_ou_503)) -> dict:
     try:
         return documents.fiche_document(documents.document_de_la_boulangerie(base, document_id))
     except (documents.DocumentInconnu, ErreurBase) as erreur:
+        raise traduire(erreur) from erreur
+
+
+@router.post("/{document_id}/date")
+def corriger_date(document_id: int, demande: DemandeDate, base: BaseDonnees = Depends(base_ou_503)) -> dict:
+    """Le boulanger corrige la date : enregistrée tout de suite, l'ordre de validation est recalculé."""
+    try:
+        return documents.corriger_date(base, document_id, demande.date_document)
+    except (documents.DocumentInconnu, documents.DejaTraite, ErreurBase) as erreur:
         raise traduire(erreur) from erreur
 
 

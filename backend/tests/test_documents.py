@@ -174,6 +174,36 @@ class TestImportDocuments(unittest.TestCase):
         fiche = next(f for f in web.get("/documents").json()["documents"] if f["id"] == facture)
         self.assertIsNone(fiche["attendre"])
 
+    def test_date_corrigee_avant_validation(self):
+        """Remarque de Jane (PR #68) : une date mal lue bloque à tort ; corrigée, elle est prise en compte."""
+        # La 1215 est du 09/11, mais l'IA a lu 05/11... et la 1240 (14/11) a été lue 02/11
+        web = self.preparer(reponse(numero_document="F-2026-1215", date="2026-11-09"),
+                            reponse(numero_document="F-2026-1240", date="2026-11-02"))
+        f1215, f1240 = self.envoyer(web).json()["id"], self.envoyer(web).json()["id"]
+        self.assertEqual(web.get(f"/documents/{f1215}").json().get("date_document"), "2026-11-09")
+        bloquee = next(f for f in web.get("/documents").json()["documents"] if f["id"] == f1215)
+        self.assertEqual(bloquee["attendre"]["id"], f1240)  # à tort
+        # Le boulanger corrige la date de la 1240 : enregistrée tout de suite
+        fiche = web.post(f"/documents/{f1240}/date", json={"date_document": "2026-11-14"}).json()
+        self.assertEqual(fiche["date_document"], "2026-11-14")
+        fiches = {f["id"]: f for f in web.get("/documents").json()["documents"]}
+        self.assertIsNone(fiches[f1215]["attendre"])
+        self.assertEqual(fiches[f1240]["attendre"]["id"], f1215)
+        # Validées dans le bon ordre, la 1240 garde la date corrigée
+        web.post(f"/documents/{f1215}/validation", json={"reponse": "valider"})
+        web.post(f"/documents/{f1240}/validation", json={"reponse": "valider"})
+        dates = {l["date_document"] for l in self.supabase.tables["lignes_facture"] if l.get("document_id") == f1240}
+        self.assertEqual(dates, {"2026-11-14"})
+
+    def test_date_corrigee_refusee(self):
+        """Date invalide : 422 ; document déjà validé : 409."""
+        web = self.preparer(reponse())
+        identifiant = self.envoyer(web).json()["id"]
+        self.assertEqual(web.post(f"/documents/{identifiant}/date", json={"date_document": "14/11"}).status_code, 422)
+        web.post(f"/documents/{identifiant}/validation", json={"reponse": "valider"})
+        self.assertEqual(web.post(f"/documents/{identifiant}/date", json={"date_document": "2026-11-14"}).status_code,
+                         409)
+
     def test_date_mal_lue_ne_bloque_pas(self):
         """Photo floue lue « 16/11/2024 » : elle ne bloque pas la facture du 14/11/2026 (test du 18/12)."""
         web = self.preparer(reponse(date="2026-11-14"), reponse(numero_document="F-2024-1252", date="2024-11-16"))
